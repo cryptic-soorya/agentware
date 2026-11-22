@@ -19,7 +19,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | Orchestrator + state machine | P1 | Done (stub stages) | `agent/state.py`, `agent/orchestrator.py`; real stages plug in later |
 | arXiv adapter, normalizer, dedup | P1 | Done | `sources/`; built by subagent, verified by me; not yet wired into a stage |
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
-| PDF retrieval + extraction | P1 | Not started | |
+| PDF retrieval + extraction | P1 | In progress | Download tool done (`tools/pdf_download.py`, 25 tests). Text extraction not started (needs a PDF library, Soorya to approve); RETRIEVE/EXTRACT stages not wired |
 | Paper analysis (validated) | P1 | Not started | |
 | Claims + evidence (verified) | P2 | Not started | |
 | Claim comparison | P2 | Not started | |
@@ -71,6 +71,14 @@ Status values: Not started · In progress · Done · Blocked · Cut
 ---
 
 ## Session log
+
+### 2026-11-22 — PDF download tool (first half of PDF retrieval)
+- Done: `backend/app/tools/pdf_download.py` (`PdfDownloader.download`, `fetch_pdf_capped`, `safe_pdf_path`, error classes); `tests/test_pdf_download.py` (25 tests). 255 pass, 1 skipped.
+- Behaviour: `authorize_tool` first; body streamed and abandoned at `max_pdf_bytes` (over-cap sizes go through `gate.check_pdf_size`, so the block is audited); `%PDF-` magic-byte check so an HTML error page is never saved as a PDF; 429/5xx retried through `authorize_retry` with backoff; redirects off; file name sanitised from the external id and confirmed inside the cache folder; temp-file-then-rename write; an existing valid file is reused with no network call (idempotent).
+- Test-strength: removing `authorize_tool` fails 2 tests; removing the post-fetch size check fails 1.
+- VERIFIED live: a HEAD request for `https://arxiv.org/pdf/1706.03762v7` returned HTTP 200, `application/pdf`, with no redirect, so refusing redirects is compatible with arXiv PDF links. Only one paper checked, and headers only (no body downloaded, nothing stored).
+- Not done / limits: no stage uses it yet; `Paper.local_path` is not written; page-count and extracted-text caps belong to the extract step; the 20 MB cap is a guess until real sizes are logged; the real fetcher's timeout path is covered only through the fake fetcher.
+- Next: Soorya to approve a PDF text library (`pypdf` 7.1.1 is the latest on pip today; not yet checked for fit), then `tools/pdf_extract.py`, then the RETRIEVE and EXTRACT stages.
 
 ### 2026-11-22 — API routes + housekeeping
 - Done: `backend/app/api/routes.py` (`POST/GET /api/missions`, `POST /api/runs`, `GET /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/events`, `POST /api/runs/{id}/stop`); `tests/test_api.py`. 230 pass, 1 skipped.
