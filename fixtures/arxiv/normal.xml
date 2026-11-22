@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <title>arXiv Query</title>
+  <entry>
+    <id>http://arxiv.org/abs/2401.00001v2</id>
+    <title>Graph  Neural
+   Networks</title>
+    <summary>  First abstract
+  line two.</summary>
+    <published>2024-01-02T03:04:05Z</published>
+    <link href="https://arxiv.org/abs/2401.00001v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2401.00001v2" rel="related" type="application/pdf" title="pdf"/>
+    <arxiv:doi>10.1000/xyz1</arxiv:doi>
+    <author><name>Ada Lovelace</name></author>
+    <author><name>Alan Turing</name></author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2401.00002v1</id>
+    <title>Second Paper</title>
+    <summary>Second abstract.</summary>
+    <published>2024-01-02T03:04:05Z</published>
+    <link href="https://arxiv.org/abs/2401.00002v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2401.00002v1" rel="related" type="application/pdf" title="pdf"/>
+    <arxiv:doi>10.1000/xyz2</arxiv:doi>
+    <author><name>Ada Lovelace</name></author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/cond-mat/0011267v1</id>
+    <title>Old Style Id</title>
+    <summary>Old abstract.</summary>
+    <published>2024-01-02T03:04:05Z</published>
+    <link href="https://arxiv.org/abs/cond-mat/0011267v1" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/cond-mat/0011267v1" rel="related" type="application/pdf" title="pdf"/>
+    <author><name>Ada Lovelace</name></author>
+  </entry>
+</feed>
