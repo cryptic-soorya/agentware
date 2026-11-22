@@ -20,7 +20,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | arXiv adapter, normalizer, dedup | P1 | Done | `sources/`; built by subagent, verified by me; not yet wired into a stage |
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
 | PDF retrieval + extraction | P1 | Done (tested, one live paper) | Tools `pdf_download` + `pdf_extract` and stages `stages/fulltext.py` (RETRIEVE, EXTRACT; 23 tests). Not yet composed into a runnable app (no composition root) |
-| Paper analysis (validated) | P1 | Not started | |
+| Paper analysis (validated) | P1 | In progress | `analysis/paper_analysis.py` done and tested (12 tests); ANALYZE stage not built yet |
 | Claims + evidence (verified) | P2 | Not started | |
 | Claim comparison | P2 | Not started | |
 | Reading brief | P1 | Not started | |
@@ -67,12 +67,20 @@ Status values: Not started · In progress · Done · Blocked · Cut
 
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
 - **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). Still open: ONE canonical text form shared by the extractor and the evidence verifier (rule 4). Decide when building the evidence check.
-- **`.env.example` is missing from the repo** although the 2026-11-22 "skeleton and config" entry says it was created (CLAUDE.md rule 9 requires it). Needs recreating; it must list the new `MAX_PDF_PAGES` and `MAX_EXTRACTED_CHARS` settings.
+- ~~`.env.example` missing~~ — recreated 2026-11-23.
 - **No paper / claim / brief endpoints.** Blocked on the stages that produce that data (PDF extraction, analysis, claims, brief). Add each endpoint together with its stage so it is never a stub.
 
 ---
 
 ## Session log
+
+### 2026-11-23 — Paper analysis logic, `.env.example`, Docker check (3 parallel tracks)
+- Done (me): `backend/app/analysis/paper_analysis.py` (`analyze_paper`, `PaperAnalysisModel`, `AnalysisResult`, status OK/PARTIAL/FAILED) and `tests/test_paper_analysis.py` (12 tests). 309 pass, 1 skipped. NOT yet wired: no ANALYZE stage, nothing is written to `paper_analysis`.
+- Behaviour: one HARD-tier model call, paper text only in `untrusted_text`, prompt says to leave unknown fields empty. Invalid reply gets one repair (hint has field names only), then salvage of individually valid fields as PARTIAL (needs a valid `problem`), else FAILED. No full text -> `abstract_only`. Text cut at 24,000 chars and flagged `text_truncated` (a guess). Lists capped at 12 items. `GateBlocked` always propagates.
+- Test-strength: swallowing `GateBlocked` fails the budget test. My first version of that test used a wrong setting name (`max_llm_calls`, real one is `max_llm_calls_per_run`); pydantic ignored it silently, so the test caught nothing until fixed.
+- Done (subagent A, reviewed by me via its report only): `.env.example` recreated, resolves the open item. Its note: compose forwards only some env vars, so budget/allowlist vars take effect outside Docker unless compose is extended.
+- Done (subagent B): VERIFIED the Docker image builds, `pypdf 7.1.1` and `defusedxml 0.7.1` import inside it, and `/health` returns ok. Tests ran in a throwaway container (the image has no pytest). Not waited for: the in-container healthcheck turning healthy.
+- Next: ANALYZE stage (select `EXTRACTED` -> read `.txt`, or `ABSTRACT_ONLY` -> abstract; write `paper_analysis`; set stage `ANALYZED`; FAILED stays for retry and counts an error).
 
 ### 2026-11-22 — RETRIEVE and EXTRACT stages wired
 - Done: `backend/app/agent/stages/fulltext.py` (`make_fulltext_stages(downloader, extractor, settings)` returns both stages); `tests/test_fulltext_stages.py` (23 tests). 297 pass, 1 skipped.
