@@ -19,7 +19,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | Orchestrator + state machine | P1 | Done (stub stages) | `agent/state.py`, `agent/orchestrator.py`; real stages plug in later |
 | arXiv adapter, normalizer, dedup | P1 | Done | `sources/`; built by subagent, verified by me; not yet wired into a stage |
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
-| PDF retrieval + extraction | P1 | In progress | Both tools done: `tools/pdf_download.py` (25 tests) and `tools/pdf_extract.py` (19 tests). RETRIEVE and EXTRACT stages not wired; extracted text has nowhere to live yet (see open items) |
+| PDF retrieval + extraction | P1 | Done (tested, one live paper) | Tools `pdf_download` + `pdf_extract` and stages `stages/fulltext.py` (RETRIEVE, EXTRACT; 23 tests). Not yet composed into a runnable app (no composition root) |
 | Paper analysis (validated) | P1 | Not started | |
 | Claims + evidence (verified) | P2 | Not started | |
 | Claim comparison | P2 | Not started | |
@@ -66,13 +66,25 @@ Status values: Not started · In progress · Done · Blocked · Cut
 ## Open items
 
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
-- **Where extracted text is stored is undecided.** `Paper` has no text column, and the evidence check (rule 4) needs the text later. Options: a `.txt` file beside the PDF, or a new column. Decide when wiring the EXTRACT stage. The same step must fix ONE canonical text form that both the extractor and the evidence verifier use.
+- **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). Still open: ONE canonical text form shared by the extractor and the evidence verifier (rule 4). Decide when building the evidence check.
 - **`.env.example` is missing from the repo** although the 2026-11-22 "skeleton and config" entry says it was created (CLAUDE.md rule 9 requires it). Needs recreating; it must list the new `MAX_PDF_PAGES` and `MAX_EXTRACTED_CHARS` settings.
 - **No paper / claim / brief endpoints.** Blocked on the stages that produce that data (PDF extraction, analysis, claims, brief). Add each endpoint together with its stage so it is never a stub.
 
 ---
 
 ## Session log
+
+### 2026-11-22 — RETRIEVE and EXTRACT stages wired
+- Done: `backend/app/agent/stages/fulltext.py` (`make_fulltext_stages(downloader, extractor, settings)` returns both stages); `tests/test_fulltext_stages.py` (23 tests). 297 pass, 1 skipped.
+- Flow per paper: `EVALUATED` -> `RETRIEVED` (PDF cached, `local_path` set) -> `EXTRACTED` (text saved as `<pdf name>.txt` beside the PDF). Work lists select ACTIVE papers by stage, capped at `max_papers_per_run`; each move is committed at once and guarded by `WHERE stage = <expected>`, so a re-run resumes and a paper advanced elsewhere is not overwritten. `papers_processed` is NOT counted again here (EVALUATE already counts each paper once against the cap).
+- Decision (Soorya's "continue" after my recommendation): text goes in a `.txt` file, no schema change.
+- Deviation: new paper stage `ABSTRACT_ONLY`. ANALYZE must select `stage == EXTRACTED` (text file exists) or `stage == ABSTRACT_ONLY` (use the abstract, mark the analysis `abstract_only`).
+- Failure policy: PERMANENT (no PDF link, 404, not a PDF, over the size cap, hostile/non-allowlisted `pdf_url`, broken/encrypted/no-text PDF) -> `ABSTRACT_ONLY`, audited as a DECISION with status `fallback`, NOT counted in `errors` (it is the designed fallback; counting it would make most runs PARTIAL). TRANSIENT (timeout, retries used up, unexpected crash) -> paper stays put, `errors` +1, ERROR audited, retried next run.
+- Decision: `PDF_TOO_LARGE`, `DOMAIN_NOT_ALLOWED` and `RETRIES_EXCEEDED` gate blocks are handled per paper. `pdf_url` comes from an external feed, so one hostile link must be refused (the gate still audits the block) without ending every run. All other gate blocks (stop, budgets, duration) still propagate to the orchestrator.
+- Test-strength (mutation checks): swallowing a run-level block in either stage, making domain or retries blocks run-ending, dropping the stage guard, and counting fallbacks as errors each fail a test. The stage-guard mutation initially passed everything; added `test_a_paper_moved_on_during_download_is_not_overwritten`, which now catches it.
+- VERIFIED live: both stages on the real Attention paper (real arXiv download, temp DB): `EXTRACTED`, 0 errors, 2,215,244-byte PDF, 39,628 characters, title found, audit trail complete with no PDF text in any message. One paper only.
+- NOT verified: runs inside the Docker image (`pypdf` install untested); the whole pipeline end to end (discover -> evaluate -> retrieve -> extract) in one run; behaviour on large, scanned or oddly laid-out PDFs; no composition root wires these stages into the app yet.
+- Next options: (a) recreate `.env.example` (small, overdue); (b) rebuild Docker to confirm `pypdf` installs; (c) the composition root so a run uses all real stages; (d) paper analysis (ANALYZE).
 
 ### 2026-11-22 — PDF extract tool (second half of PDF retrieval)
 - Done: `backend/app/tools/pdf_extract.py` (`PdfExtractor.extract`, `ExtractedText`, `PdfExtractError`); `tests/test_pdf_extract.py` (19 tests); new settings `max_pdf_pages` (80) and `max_extracted_chars` (300,000) in `config.py`; `pypdf~=7.1.1` added to `requirements.txt`. 274 pass, 1 skipped.
