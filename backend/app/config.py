@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     # a tight limit here stops a broken or hostile server early. Starting
     # guess; tune from the byte sizes logged on real fetches.
     max_feed_bytes: int = Field(default=5 * 1024 * 1024, gt=0)
+    # Extraction caps (rule 6). A PDF under the byte cap can still hold thousands
+    # of pages or expand into huge text. Both numbers are starting guesses (the
+    # one real paper checked had 15 pages and about 40,000 characters); tune from
+    # logged results.
+    max_pdf_pages: int = Field(default=80, gt=0)
+    max_extracted_chars: int = Field(default=300_000, gt=0)
     max_retries: int = Field(default=2, ge=0)  # 0 is legitimately "no retries"
     max_concurrency: int = Field(default=2, gt=0)
 

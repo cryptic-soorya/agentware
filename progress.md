@@ -19,7 +19,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | Orchestrator + state machine | P1 | Done (stub stages) | `agent/state.py`, `agent/orchestrator.py`; real stages plug in later |
 | arXiv adapter, normalizer, dedup | P1 | Done | `sources/`; built by subagent, verified by me; not yet wired into a stage |
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
-| PDF retrieval + extraction | P1 | In progress | Download tool done (`tools/pdf_download.py`, 25 tests). Text extraction not started (needs a PDF library, Soorya to approve); RETRIEVE/EXTRACT stages not wired |
+| PDF retrieval + extraction | P1 | In progress | Both tools done: `tools/pdf_download.py` (25 tests) and `tools/pdf_extract.py` (19 tests). RETRIEVE and EXTRACT stages not wired; extracted text has nowhere to live yet (see open items) |
 | Paper analysis (validated) | P1 | Not started | |
 | Claims + evidence (verified) | P2 | Not started | |
 | Claim comparison | P2 | Not started | |
@@ -66,11 +66,22 @@ Status values: Not started · In progress · Done · Blocked · Cut
 ## Open items
 
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
+- **Where extracted text is stored is undecided.** `Paper` has no text column, and the evidence check (rule 4) needs the text later. Options: a `.txt` file beside the PDF, or a new column. Decide when wiring the EXTRACT stage. The same step must fix ONE canonical text form that both the extractor and the evidence verifier use.
+- **`.env.example` is missing from the repo** although the 2026-11-22 "skeleton and config" entry says it was created (CLAUDE.md rule 9 requires it). Needs recreating; it must list the new `MAX_PDF_PAGES` and `MAX_EXTRACTED_CHARS` settings.
 - **No paper / claim / brief endpoints.** Blocked on the stages that produce that data (PDF extraction, analysis, claims, brief). Add each endpoint together with its stage so it is never a stub.
 
 ---
 
 ## Session log
+
+### 2026-11-22 — PDF extract tool (second half of PDF retrieval)
+- Done: `backend/app/tools/pdf_extract.py` (`PdfExtractor.extract`, `ExtractedText`, `PdfExtractError`); `tests/test_pdf_extract.py` (19 tests); new settings `max_pdf_pages` (80) and `max_extracted_chars` (300,000) in `config.py`; `pypdf~=7.1.1` added to `requirements.txt`. 274 pass, 1 skipped.
+- Decision: I took Soorya's "continue with the next" as approval for the `pypdf` dependency (I had asked). Say so if that was not the intent and I will revisit.
+- Behaviour: `authorize_tool` first; the stop flag is re-checked between pages so the kill switch reaches a long document; page and character caps, with `truncated` set when a cap cuts the text; a page the parser cannot read is skipped and counted in `pages_failed` (not hidden); broken, empty, missing, encrypted and no-text (scanned) PDFs raise `PdfExtractError`, so the stage can fall back to the abstract. The PDF is only read as text: no script, action or link is followed. NUL characters removed; no other normalisation.
+- VERIFIED live: the real Attention paper (`1706.03762v7`, 2.2 MB) gave 15 of 15 pages, 39,628 characters, no truncation, no failed pages, about 0.3 s; title and body text came out correctly. One paper only.
+- Test-strength: the mutation check found that removing `authorize_tool` failed nothing (the per-page stop check also catches a stop flag). Added a test that the audit trail holds a `pdf_extract` TOOL_CALL; it now fails under that mutation. Removing the per-page check, the page cap or the encrypted check each fail one test.
+- NOT verified: other PDF layouts (two-column text order, math, tables, ligatures) were not inspected beyond this one paper; a real hostile PDF (only a hand-built one with a JavaScript `/OpenAction`); `pypdf` inside the Docker image (requirements changed, image not rebuilt); the 80-page and 300,000-character caps are guesses; extraction time on a very large PDF; an extraction already running in a worker thread cannot be cancelled (only the next page check stops it).
+- Next: wire the RETRIEVE and EXTRACT stages (decide where text is stored first, see open items), recreate `.env.example`, rebuild the Docker image to confirm `pypdf` installs.
 
 ### 2026-11-22 — PDF download tool (first half of PDF retrieval)
 - Done: `backend/app/tools/pdf_download.py` (`PdfDownloader.download`, `fetch_pdf_capped`, `safe_pdf_path`, error classes); `tests/test_pdf_download.py` (25 tests). 255 pass, 1 skipped.
