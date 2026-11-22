@@ -1,0 +1,199 @@
+"""HTTP API: thin routes over the orchestrator, kill switch and audit service.
+
+Why thin: the frontend only displays what this returns (CLAUDE.md), and the
+safety rules live in the gate, not here. These routes never call a tool or an
+LLM themselves, so the API cannot be a way around `safety_gate`.
+
+Shared services live on `app.state.services` (built once at startup). That
+matters for the kill switch: it keeps the registry of running asyncio tasks, so
+the orchestrator and the stop endpoint MUST use the same instance.
+
+Rule 6 (bounded): at most one active run per mission, so repeated clicks or a
+script cannot pile up unbounded concurrent runs.
+"""
+
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.agent.audit import AuditService
+from app.agent.kill_switch import KillSwitch, RunNotFound
+from app.agent.orchestrator import Orchestrator
+from app.agent.state import TERMINAL_STATUSES
+from app.config import Settings
+from app.db.models import Mission, ResearchRun
+
+router = APIRouter(prefix="/api")
+
+
+@dataclass
+class Services:
+    settings: Settings
+    session_factory: sessionmaker[Session]
+    audit: AuditService
+    kill_switch: KillSwitch
+    orchestrator: Orchestrator
+
+
+def services(request: Request) -> Services:
+    return request.app.state.services
+
+
+# ---------- request / response models ----------
+
+
+class MissionIn(BaseModel):
+    # Length limits: this text later reaches prompts and the DB, so keep it bounded.
+    name: str = Field(min_length=1, max_length=200)
+    research_question: str = Field(min_length=1, max_length=2000)
+    keywords: list[str] = Field(default_factory=list, max_length=20)
+    relevance_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class MissionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str
+    research_question: str
+    keywords: list[str]
+    relevance_threshold: float
+    active: bool
+    created_at: datetime
+
+
+class RunStartIn(BaseModel):
+    mission_id: int
+
+
+class RunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    mission_id: int
+    trigger_type: str
+    status: str
+    stop_requested: bool
+    stopped_reason: str | None
+    started_at: datetime
+    finished_at: datetime | None
+    papers_found: int
+    papers_processed: int
+    errors: int
+    llm_calls: int
+    tokens_used: int
+
+
+class EventOut(BaseModel):
+    id: int
+    timestamp: datetime
+    event_type: str
+    step: str | None
+    tool_name: str | None
+    message: str | None
+    status: str | None
+    duration_ms: int | None
+    metadata: dict[str, Any]
+
+
+class StopOut(BaseModel):
+    run_id: int
+    already_stopped: bool
+    latency_ms: int
+    cancelled_tasks: int
+    stuck_tasks: int
+
+
+# ---------- missions ----------
+
+
+@router.post("/missions", response_model=MissionOut, status_code=201)
+def create_mission(body: MissionIn, request: Request) -> Mission:
+    with services(request).session_factory() as s:
+        mission = Mission(**body.model_dump())
+        s.add(mission)
+        s.commit()
+        return mission
+
+
+@router.get("/missions", response_model=list[MissionOut])
+def list_missions(request: Request) -> list[Mission]:
+    with services(request).session_factory() as s:
+        return list(s.scalars(select(Mission).order_by(Mission.id)))
+
+
+# ---------- runs ----------
+
+
+@router.post("/runs", response_model=RunOut, status_code=202)
+async def start_run(body: RunStartIn, request: Request) -> ResearchRun:
+    # async on purpose: Orchestrator.launch needs the running event loop to
+    # create its task. 202 because the run continues after we respond.
+    svc = services(request)
+    with svc.session_factory() as s:
+        mission = s.get(Mission, body.mission_id)
+        if mission is None:
+            raise HTTPException(404, "mission not found")
+        if not mission.active:
+            raise HTTPException(409, "mission is not active")
+        busy = s.scalar(
+            select(ResearchRun.id).where(
+                ResearchRun.mission_id == body.mission_id,
+                ResearchRun.status.not_in(TERMINAL_STATUSES),
+            )
+        )
+        if busy is not None:
+            raise HTTPException(409, f"mission already has an active run ({busy})")
+    run_id = svc.orchestrator.launch(body.mission_id)
+    with svc.session_factory() as s:
+        return s.get(ResearchRun, run_id)
+
+
+@router.get("/runs", response_model=list[RunOut])
+def list_runs(request: Request, limit: int = 50) -> list[ResearchRun]:
+    limit = max(1, min(limit, 200))  # bounded page size
+    with services(request).session_factory() as s:
+        stmt = select(ResearchRun).order_by(ResearchRun.id.desc()).limit(limit)
+        return list(s.scalars(stmt))
+
+
+@router.get("/runs/{run_id}", response_model=RunOut)
+def get_run(run_id: int, request: Request) -> ResearchRun:
+    with services(request).session_factory() as s:
+        run = s.get(ResearchRun, run_id)
+        if run is None:
+            raise HTTPException(404, "run not found")
+        return run
+
+
+@router.get("/runs/{run_id}/events", response_model=list[EventOut])
+def run_events(run_id: int, request: Request) -> list[EventOut]:
+    svc = services(request)
+    with svc.session_factory() as s:
+        if s.get(ResearchRun, run_id) is None:
+            raise HTTPException(404, "run not found")
+    # The UI polls this for the live trace. Messages were redacted when written.
+    return [
+        EventOut(
+            id=e.id, timestamp=e.timestamp, event_type=e.event_type, step=e.step,
+            tool_name=e.tool_name, message=e.message, status=e.status,
+            duration_ms=e.duration_ms, metadata=e.metadata_json,
+        )
+        for e in svc.audit.list_events(run_id)
+    ]
+
+
+@router.post("/runs/{run_id}/stop", response_model=StopOut)
+async def stop_run(run_id: int, request: Request) -> StopOut:
+    try:
+        result = await services(request).kill_switch.stop(run_id, reason="stopped via API")
+    except RunNotFound:
+        raise HTTPException(404, "run not found") from None
+    return StopOut(
+        run_id=result.run_id, already_stopped=result.already_stopped,
+        latency_ms=result.latency_ms, cancelled_tasks=result.cancelled_tasks,
+        stuck_tasks=result.stuck_tasks,
+    )

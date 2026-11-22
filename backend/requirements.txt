@@ -1,0 +1,10 @@
+# Versions below are the ones installed and tested on 2026-11-22.
+# Pinned with ~= (compatible release) so Docker builds are reproducible
+# but still accept patch fixes.
+fastapi~=0.165.0
+uvicorn[standard]~=0.54.0
+pydantic~=2.14.4
+pydantic-settings~=2.16.3
+httpx~=0.28.1
+defusedxml~=0.7.1
+sqlalchemy~=2.1.9
