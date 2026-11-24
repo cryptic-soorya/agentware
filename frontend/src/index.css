@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+
+/* Design tokens from docs/UI.md: dark, Linear-style, one accent colour.
+   Red is reserved for the kill switch: it must be the only red on screen. */
+@theme {
+  --color-bg: #0b0c0e;
+  --color-surface: #131518;
+  --color-border: #23262b;
+  --color-text: #e6e8eb;
+  --color-muted: #8b919a;
+  --color-accent: #7c8cff;
+  --color-kill: #e5484d;
+  --color-verified: #3fb37f;
+  --color-unverified: #e0a43a;
+  --color-potential: #8b919a;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
