@@ -20,7 +20,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | arXiv adapter, normalizer, dedup | P1 | Done | `sources/`; built by subagent, verified by me; not yet wired into a stage |
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
 | PDF retrieval + extraction | P1 | Done (tested, one live paper) | Tools `pdf_download` + `pdf_extract` and stages `stages/fulltext.py` (RETRIEVE, EXTRACT; 23 tests). Not yet composed into a runnable app (no composition root) |
-| Paper analysis (validated) | P1 | In progress | `analysis/paper_analysis.py` done and tested (12 tests); ANALYZE stage not built yet |
+| Paper analysis (validated) | P1 | Done (tested, not yet run live) | `analysis/paper_analysis.py` (12 tests) + `stages/analyze.py` (14 tests). Composed in `agent/compose.py`; offline full run tested, live run not done |
 | Claims + evidence (verified) | P2 | Not started | |
 | Claim comparison | P2 | Not started | |
 | Reading brief | P1 | Not started | |
@@ -73,6 +73,33 @@ Status values: Not started · In progress · Done · Blocked · Cut
 ---
 
 ## Session log
+
+### 2026-11-23 — First live end-to-end run
+- Done: one real run via `build_orchestrator` (real arXiv, real PDFs, real `qwen3.5:9b` through Ollama, `mock_mode=False`, `max_papers_per_run=2`), using a throwaway script in the scratchpad (not in the repo) and a separate DB. Result: COMPLETE, 2 papers found, 0 errors, both papers ANALYZED, 2 `paper_analysis` rows with `abstract_only` False (so full text was extracted and used), relevance 0.95 and 0.85. The audit trail shows the whole chain (DISCOVER, NORMALIZE, DEDUPLICATE, EVALUATE, RETRIEVE, EXTRACT, ANALYZE, then the stub stages to COMPLETE) with no blocks or errors.
+- NOT verified: analysis quality beyond a glance at the first 150 chars of `problem` (not checked against the papers); latency and token use were not measured; only 2 papers, one run, one mission; failure paths (timeouts, bad PDFs) were not exercised live; Docker run not tried; the Gemini path is untested.
+- Next options: (a) read the two analyses against the papers to judge quality; (b) claims + evidence extraction (rule 4).
+
+### 2026-11-23 — Composition root (2 parallel sessions)
+- Done: `backend/app/agent/compose.py` (`build_orchestrator(settings, *, session_factory, arxiv_client, router)`) merges the discovery, evaluate, fulltext and analyze stage dicts and raises `ValueError` if two factories claim one state. `tests/test_compose.py` (6 tests). Full suite: 329 pass, 1 skipped. Nothing committed yet (ANALYZE work and this are all uncommitted, by Soorya's choice).
+- Covered: every real stage is wired; an offline run (fixture feed, mock LLM, fake PDF transport) ends COMPLETE with 3 papers ANALYZED and 3 analyses, text files on disk; a second run adds no duplicates; kill switch mid-run gives STOPPED; merge-collision guard.
+- Still stubs: COMPARE, SYNTHESIZE, SAVE, DELIVER. `main.py` still only serves `/health` (composed app not exposed through the API yet).
+- NOT verified: a live run (real arXiv, real `qwen3.5:9b`); non-mock router built by `build_orchestrator` itself (tests inject their own router and arXiv client); scripted mock replies depend on stage order; PDF downloader cannot be injected, so tests patch `httpx.Client`.
+- Next options: (a) live end-to-end run to watch a paper go from discovery to analysis; (b) claims + evidence extraction (rule 4).
+
+### 2026-11-23 — Frontend Trace polling gap + API smoke test
+- Done: `frontend/src/components/Trace.tsx` now refetches events once when the run becomes finished (before, polling stopped at that instant and the last events could be missed; the old comment claimed a final fetch that did not exist). `tsc -b` and `oxlint` clean.
+- Smoke test: real backend (mock mode, throwaway DB) behind the Vite proxy. Created a mission, started a run, got all 14 events (RUN_STARTED through RUN_COMPLETED). The stubbed run finishes in about 15 ms, so it is exactly the case where the gap bites.
+- NOT verified: the React page rendering in a browser (only the API path was checked); the fix was not exercised against a slow run.
+- Next: Badge component + Library/Paper/Brief/Safety Center screens. These need paper and claim endpoints that do not exist yet, so the backend endpoints come first (ask before starting; multi-file).
+
+### 2026-11-23 — ANALYZE stage wired
+- Done: `backend/app/agent/stages/analyze.py` (`make_analyze_stage(router, settings)`); `tests/test_analyze_stage.py` (14 tests). 323 pass, 1 skipped.
+- Flow: ACTIVE papers at `EXTRACTED` (read `<pdf>.txt`) or `ABSTRACT_ONLY` (abstract) -> `analyze_paper` in a worker thread -> row in `paper_analysis` and stage `ANALYZED`. Oldest first, capped at `max_papers_per_run`. `papers_processed` is not counted here (EVALUATE counts it).
+- Decision: saving the analysis and advancing the stage are ONE transaction, with the stage UPDATE guarded by `WHERE stage = <expected>` and run first. Avoids an orphan analysis row (unique `paper_id` would break every re-run) and a duplicate when a paper was moved on elsewhere.
+- Failure policy: FAILED -> paper stays, `errors` +1, ERROR audited, retried next run. PARTIAL -> stored, audited with status `partial`, NOT counted in `errors`. EXTRACTED paper with a missing `.txt` -> analyse the abstract, `abstract_only` True, audited as `fallback`, not an error. `GateBlocked` always propagates.
+- Test-strength (mutation checks): swallowing `GateBlocked` (2 tests fail), dropping the stage guard (1 fails), treating PARTIAL as failed (1 fails).
+- NOT verified: a live run (real papers, real `qwen3.5:9b`) through ANALYZE; analysis quality on real text; `Mission.auto_analyze` is ignored (the stage always runs); the stage is not composed into the app yet (no composition root).
+- Next options: (a) composition root so one run uses all real stages, then a live end-to-end run; (b) claims + evidence extraction (the rule 4 string-match check; decide the canonical text form first, see open items).
 
 ### 2026-11-23 — Paper analysis logic, `.env.example`, Docker check (3 parallel tracks)
 - Done (me): `backend/app/analysis/paper_analysis.py` (`analyze_paper`, `PaperAnalysisModel`, `AnalysisResult`, status OK/PARTIAL/FAILED) and `tests/test_paper_analysis.py` (12 tests). 309 pass, 1 skipped. NOT yet wired: no ANALYZE stage, nothing is written to `paper_analysis`.
