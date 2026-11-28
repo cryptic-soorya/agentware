@@ -92,6 +92,14 @@ Status values: Not started · In progress · Done · Blocked · Cut
 
 ## Session log
 
+### 2026-11-28 — Three parallel sessions merged (API, eval set, docs)
+- Done: committed COMPARE, then merged three worktree branches with no conflicts. (1) `GET /api/papers/{id}/claims`, `GET /api/relations`, `GET /api/runs/{id}/brief` (read-only, DB status passed through, never upgraded; 7 tests). (2) `fixtures/eval/claim_pairs.json` (25 synthetic pairs: 6 SUPPORTS, 6 CONTRADICTS, 7 RELATED, 6 NONE) + `tests/eval_scoring.py` (counts false contradictions separately; 7 tests). (3) `README.md`, `docs/AGENT.md`, `docs/SAFETY.md`. 472 pass, 1 skipped.
+- Found by the docs session, confirmed by me: `backend/app/main.py:33` builds a bare `Orchestrator`, so runs started through the API use STUB stages. Only `build_orchestrator` (compose.py) runs the real pipeline. **Biggest gap between built and demoable.**
+- Also found: discovery has no date window, so the back-dated-scan demo cannot run yet; `max_concurrency` is never read; no Gemini provider; `RETRYING` unused; no scheduler.
+- Limits: eval gold labels are author-written, unreviewed, synthetic; no harness runs the comparator over them; eval set has no EXTENDS pairs and uses NONE (not a DB value). API tested on hand-seeded rows only.
+- Docs fixed after merge: COMPARE was listed as a stub and the test count was stale.
+- Next: (1) `main.py` -> `build_orchestrator`; (2) discovery date window; (3) live Ollama run to tune COMPARE thresholds; (4) eval harness; (5) frontend Brief/claims/Safety screens.
+
 ### 2026-11-28 — Claims, brief and adversarial tests (three parallel sessions) + wiring
 - Done: three subagent sessions, each in its own git worktree, built (1) claim + evidence extraction, (2) the reading brief, (3) hostile-fixture and failure tests. Merged all three, then wired claims and brief into `compose.py`. 439 tests pass, 0 xfail.
 - Decisions: new `RunState.CLAIMS` between ANALYZE and COMPARE (own step in the trace). Brief picks papers by `PaperAnalysis.created_at >= run.started_at` because papers carry no run id. Paper stage `CLAIMS_DONE` is what a compare stage should select on.

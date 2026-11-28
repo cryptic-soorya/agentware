@@ -32,9 +32,9 @@ How the pieces fit: every tool call and model call asks the safety gate (`backen
 
 ### 5. Conservative relationships
 
-- Enforced in: **only partly built.** The brief generator labels any stored relation "potential" with its confidence, and builds its collection-level observations in code so they speak only about the monitored collection, not "nobody has researched this" (`briefs/generator.py`; prose with absolute claims is rejected). The comparison stage that would create relations does not exist (COMPARE is a stub), so there is no classifier to be conservative yet.
+- Enforced in: **only partly built.** The brief generator labels any stored relation "potential" with its confidence, and builds its collection-level observations in code so they speak only about the monitored collection, not "nobody has researched this" (`briefs/generator.py`; prose with absolute claims is rejected). The COMPARE stage (`agent/stages/compare.py`, `claims/comparison.py`, `tests/test_compare.py`) downgrades a contradiction to RELATED unless it passes the conditions, confidence and verified-evidence checks. Its thresholds are untuned and it has not run against a real model.
 - Tests: `test_brief_stage.py::test_relations_are_labelled_potential_with_confidence`, `test_observations_speak_only_about_the_collection`, `test_prose_with_links_or_absolute_claims_is_rejected`.
-- Limit: rule 5 cannot be considered satisfied for contradiction detection until COMPARE is built and evaluated. The 20-30 pair eval set is not started.
+- Limit: rule 5 cannot be considered satisfied for contradiction detection until COMPARE is evaluated. A 25-pair synthetic eval set and scorer exist (`fixtures/eval/claim_pairs.json`, `tests/eval_scoring.py`), but no harness has run the comparator over it yet.
 
 ### 6. Bounded everything
 

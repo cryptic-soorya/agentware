@@ -14,7 +14,7 @@ This is a hackathon build, and `progress.md` is the honest source of truth. In s
 
 - Built and unit-tested: safety gate, kill switch, audit trail, run state machine, arXiv adapter, relevance filter, PDF download and text extraction, paper analysis, claim and evidence extraction with string-match verification, reading brief, a small REST API, and a React frontend.
 - Run live (real arXiv, real local model): one small end-to-end run of 2 papers on 2026-11-23, before the claims and brief stages existed. The claims and brief stages have **not yet been run live**; they are tested only with a scripted mock model.
-- **Not built:** claim comparison (the COMPARE stage is an empty stub, so nothing writes claim relationships), the SAVE and DELIVER stages (also stubs), the eval set, and a Safety Center screen.
+- **Not built:** a live run of claim comparison (COMPARE is built and tested but its thresholds are untuned), a harness that runs the comparator over the eval set, the SAVE and DELIVER stages (stubs), and a Safety Center screen.
 - **Wiring caveat (TODO: verify against `backend/app/main.py` when you read this):** at the time of writing, `backend/app/main.py` builds the orchestrator without the real stages, so runs started through the API execute the stub pipeline. The fully wired pipeline is built by `build_orchestrator` in `backend/app/agent/compose.py`, which is what the tests exercise.
 
 ## How to run
@@ -35,7 +35,7 @@ Copy `.env.example` to `.env` to change settings. Note: `docker-compose.yml` for
 cd backend && .venv/bin/pytest -q
 ```
 
-(Create the virtual environment first and install `requirements.txt` and `requirements-dev.txt`.) On 2026-11-28, in the worktree used to write these docs, the suite reported `439 passed, 1 skipped`.
+(Create the virtual environment first and install `requirements.txt` and `requirements-dev.txt`.) On 2026-11-28 the suite reported `472 passed, 1 skipped` (after merging COMPARE, the API endpoints and the eval scorer).
 
 ### Frontend (development)
 
