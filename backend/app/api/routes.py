@@ -18,15 +18,24 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session, aliased, sessionmaker
 
 from app.agent.audit import AuditService
 from app.agent.kill_switch import KillSwitch, RunNotFound
 from app.agent.orchestrator import Orchestrator
 from app.agent.state import TERMINAL_STATUSES
 from app.config import Settings
-from app.db.models import Mission, Paper, PaperAnalysis, ResearchRun
+from app.db.models import (
+    Brief,
+    Claim,
+    ClaimRelation,
+    Evidence,
+    Mission,
+    Paper,
+    PaperAnalysis,
+    ResearchRun,
+)
 
 router = APIRouter(prefix="/api")
 
@@ -136,6 +145,53 @@ class PaperDetailOut(PaperOut):
     analysis: AnalysisOut | None = None
 
 
+class EvidenceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    section: str | None
+    page_number: int | None
+    excerpt: str
+    # Passed through exactly as stored: the API never upgrades UNVERIFIED (rule 4).
+    verification_status: str
+
+
+class ClaimOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    paper_id: int
+    claim_text: str
+    claim_type: str | None
+    confidence: float | None
+    dataset: str | None
+    methodology: str | None
+    metric: str | None
+    evidence: list[EvidenceOut] = Field(default_factory=list)
+
+
+class RelationOut(BaseModel):
+    id: int
+    claim_id_a: int
+    claim_id_b: int
+    claim_a_text: str
+    claim_b_text: str
+    paper_id_a: int
+    paper_id_b: int
+    relation_type: str
+    confidence: float | None
+    explanation: str | None
+    # Stored label (POTENTIAL unless the DB says otherwise); never computed here.
+    verification_status: str
+
+
+class BriefOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    mission_id: int
+    run_id: int
+    content: str
+    created_at: datetime
+
+
 class StopOut(BaseModel):
     run_id: int
     already_stopped: bool
@@ -187,6 +243,61 @@ def get_paper(paper_id: int, request: Request) -> PaperDetailOut:
         detail = PaperDetailOut.model_validate(paper)
         detail.analysis = AnalysisOut.model_validate(analysis) if analysis else None
         return detail
+
+
+@router.get("/papers/{paper_id}/claims", response_model=list[ClaimOut])
+def paper_claims(paper_id: int, request: Request) -> list[ClaimOut]:
+    """Claims of one paper with ALL their evidence, verified or not, so the UI
+    can show an honest label next to every quote."""
+    with services(request).session_factory() as s:
+        if s.get(Paper, paper_id) is None:
+            raise HTTPException(404, "paper not found")
+        claims = list(s.scalars(select(Claim).where(Claim.paper_id == paper_id).order_by(Claim.id)))
+        ids = [c.id for c in claims]
+        by_claim: dict[int, list[EvidenceOut]] = {}
+        if ids:  # one query for all evidence instead of one per claim
+            stmt = select(Evidence).where(Evidence.claim_id.in_(ids)).order_by(Evidence.id)
+            for e in s.scalars(stmt):
+                by_claim.setdefault(e.claim_id, []).append(EvidenceOut.model_validate(e))
+        out = []
+        for c in claims:
+            item = ClaimOut.model_validate(c)
+            item.evidence = by_claim.get(c.id, [])
+            out.append(item)
+        return out
+
+
+# ---------- relations (read only) ----------
+
+
+@router.get("/relations", response_model=list[RelationOut])
+def list_relations(
+    request: Request, paper_id: int | None = None, limit: int = 100, offset: int = 0
+) -> list[RelationOut]:
+    limit = max(1, min(limit, 200))  # bounded page size, same cap as papers
+    offset = max(0, min(offset, 1_000_000))
+    a, b = aliased(Claim), aliased(Claim)
+    with services(request).session_factory() as s:
+        stmt = (
+            select(ClaimRelation, a, b)
+            .join(a, a.id == ClaimRelation.claim_id_a)
+            .join(b, b.id == ClaimRelation.claim_id_b)
+            .order_by(ClaimRelation.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if paper_id is not None:
+            stmt = stmt.where(or_(a.paper_id == paper_id, b.paper_id == paper_id))
+        return [
+            RelationOut(
+                id=r.id, claim_id_a=r.claim_id_a, claim_id_b=r.claim_id_b,
+                claim_a_text=ca.claim_text, claim_b_text=cb.claim_text,
+                paper_id_a=ca.paper_id, paper_id_b=cb.paper_id,
+                relation_type=r.relation_type, confidence=r.confidence,
+                explanation=r.explanation, verification_status=r.verification_status,
+            )
+            for r, ca, cb in s.execute(stmt)
+        ]
 
 
 # ---------- runs ----------
@@ -248,6 +359,15 @@ def run_events(run_id: int, request: Request) -> list[EventOut]:
         )
         for e in svc.audit.list_events(run_id)
     ]
+
+
+@router.get("/runs/{run_id}/brief", response_model=BriefOut)
+def run_brief(run_id: int, request: Request) -> Brief:
+    with services(request).session_factory() as s:
+        brief = s.scalar(select(Brief).where(Brief.run_id == run_id))
+        if brief is None:
+            raise HTTPException(404, "brief not found")
+        return brief
 
 
 @router.post("/runs/{run_id}/stop", response_model=StopOut)
