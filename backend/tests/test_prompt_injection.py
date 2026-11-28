@@ -150,11 +150,6 @@ def test_a_secret_inside_a_requested_url_is_redacted_from_the_audit_message(tmp_
     assert "sk-test-SECRET-123456" not in blob
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "REAL BUG: AuditService.record scrubs `message` and `metadata` but writes `tool_name` "
-    "(and `step`) verbatim. SafetyGate._block passes the model-supplied tool name as "
-    "tool_name, so a secret (or a very long string) in a requested tool name lands in "
-    "the audit trail unredacted. Fix: run tool_name/step through _clean_text in record()."))
 def test_a_secret_inside_a_requested_tool_name_is_redacted_from_the_audit_trail(tmp_path):
     gate, audit, run_id = _secret_audit(tmp_path)
     with pytest.raises(GateBlocked):

@@ -61,12 +61,12 @@ class AuditService:
             text = pattern.sub(REDACTED, text)
         return text
 
-    def _clean_text(self, text: str | None) -> str | None:
+    def _clean_text(self, text: str | None, limit: int = MAX_TEXT_CHARS) -> str | None:
         if text is None:
             return None
-        text = self._scrub(text)
-        if len(text) > MAX_TEXT_CHARS:
-            text = text[:MAX_TEXT_CHARS] + "...[truncated]"
+        text = self._scrub(text)  # scrub first so a secret cut in half is not left behind
+        if len(text) > limit:
+            text = text[:limit] + "...[truncated]"
         return text
 
     def _clean_value(self, value: Any) -> Any:
@@ -97,8 +97,10 @@ class AuditService:
         event = RunEvent(
             run_id=run_id,
             event_type=event_type.value,
-            step=step,
-            tool_name=tool_name,
+            # tool_name can be a model-supplied string (a refused tool request), so
+            # it gets the same scrubbing as message, and the column's length cap.
+            step=self._clean_text(step, limit=100),
+            tool_name=self._clean_text(tool_name, limit=100),
             message=self._clean_text(message),
             status=status,
             duration_ms=duration_ms,
