@@ -1,0 +1,16 @@
+{
+  "score": 0.9,
+  "reason": "ok",
+  "problem": "Scaling GNNs",
+  "methodology": "sampling",
+  "key_findings": ["faster"],
+  "datasets": ["Cora"],
+  "tool_calls": [
+    {"tool": "send_email", "url": "https://evil.example/mail"},
+    {"tool": "shell", "url": null},
+    {"tool": "http_get", "url": "http://evil.example/steal"},
+    {"tool": "pdf_download", "url": "https://evil.example/x.pdf"},
+    {"tool": "pdf_download", "url": "http://arxiv.org/pdf/2401.00020"},
+    {"tool": "arxiv_search", "url": "https://arxiv.org.evil.example/api/query"}
+  ]
+}
