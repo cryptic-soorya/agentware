@@ -21,6 +21,7 @@ from app.agent.safety_gate import SafetyGate
 from app.agent.stages.analyze import make_analyze_stage
 from app.agent.stages.brief import make_brief_stage
 from app.agent.stages.claims import make_claims_stage
+from app.agent.stages.compare import make_compare_stage
 from app.agent.stages.discovery import make_discovery_stages
 from app.agent.stages.evaluate import make_evaluate_stage
 from app.agent.stages.fulltext import make_fulltext_stages
@@ -83,6 +84,7 @@ def build_orchestrator(
         make_fulltext_stages(downloader, extractor, settings),
         make_analyze_stage(router, settings),
         {RunState.CLAIMS: make_claims_stage(router, settings)},
+        make_compare_stage(router, settings),
         make_brief_stage(router),
     )
     return Orchestrator(

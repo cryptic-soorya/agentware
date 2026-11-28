@@ -54,6 +54,12 @@ def claims_reply() -> str:
                                    "excerpts": ["real body text about graphs"]}]})
 
 
+def compare_reply() -> str:
+    # Deliberately cautious: RELATED at middling confidence, never a contradiction.
+    return json.dumps({"relation": "RELATED", "confidence": 0.5, "comparable": False,
+                       "explanation": "Same topic."})
+
+
 class SmartProvider(MockProvider):
     """Answers by KIND of request, not by call order, so a test can change how many
     papers flow through without re-counting a script. `relevance`/`analysis` are
@@ -68,6 +74,9 @@ class SmartProvider(MockProvider):
     def complete(self, request):
         if "You extract the main claims" in request.instructions:
             self._script = [claims_reply()]
+            return super().complete(request)
+        if "You compare two claims" in request.instructions:
+            self._script = [compare_reply()]
             return super().complete(request)
         is_analysis = "You analyse one research paper" in request.instructions
         queue = self._ana if is_analysis else self._rel

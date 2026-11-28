@@ -125,7 +125,7 @@ def test_unusable_feed_bodies_are_visible_failures_not_crashes(tmp_path, monkeyp
 def _first_paper_falls_back_to_abstract(env, run_id):
     ended_ok_or_partial(env, run_id)
     papers = env.papers()
-    assert papers and {p.stage for p in papers} == {"CLAIMS_DONE"}
+    assert papers and {p.stage for p in papers} == {"COMPARE_DONE"}
     assert all(a.abstract_only for a in env.analyses())
 
 
@@ -214,7 +214,7 @@ def test_one_llm_timeout_does_not_stop_the_other_papers(tmp_path, monkeypatch):
     env = Env(tmp_path, monkeypatch, provider=MockProvider(script))
     run_id = env.run_to_end()
     stages = sorted(p.stage for p in env.papers())
-    assert stages.count("CLAIMS_DONE") == 2 and stages.count("DISCOVERED") == 1
+    assert stages.count("COMPARE_DONE") == 2 and stages.count("DISCOVERED") == 1
     assert env.run_row(run_id).status == "PARTIAL"
 
 

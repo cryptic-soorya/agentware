@@ -22,7 +22,7 @@ Update this at the end of every working session. Newest entry goes at the top of
 | PDF retrieval + extraction | P1 | Done (tested, one live paper) | Tools `pdf_download` + `pdf_extract` and stages `stages/fulltext.py` (RETRIEVE, EXTRACT; 23 tests). Not yet composed into a runnable app (no composition root) |
 | Paper analysis (validated) | P1 | Done (tested, not yet run live) | `analysis/paper_analysis.py` (12 tests) + `stages/analyze.py` (14 tests). Composed in `agent/compose.py`; offline full run tested, live run not done |
 | Claims + evidence (verified) | P2 | Done (tested, not yet run live) | `claims/extraction.py` + `stages/claims.py`; own `RunState.CLAIMS`; prompt wording and 1500-token cap are untuned guesses |
-| Claim comparison | P2 | Not started | |
+| Claim comparison | P2 | Done (tested, not yet run live) | `claims/comparison.py` + `stages/compare.py` in COMPARE; 19 tests; thresholds (0.2 overlap, 0.6 contradiction confidence) are untuned guesses |
 | Reading brief | P1 | Done (tested, not yet run live) | `briefs/generator.py` + `stages/brief.py` in SYNTHESIZE; ranking and labels are code, the model writes prose only; template fallback |
 | API | P1 | In progress | `api/routes.py`: missions, runs, events, stop. No endpoints for papers, claims or briefs yet (those stages don't exist). No auth (see open items) |
 | UI (live run, library, paper, brief, safety) | P2 | Not started | |
@@ -67,6 +67,14 @@ Status values: Not started · In progress · Done · Blocked · Cut
 
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
 - **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). ~~Canonical text form for the evidence verifier~~ — DECIDED 2026-11-24, see below.
+
+### 2026-11-28 — COMPARE stage
+- Done: `backend/app/claims/comparison.py` (word-overlap shortlist + one validated model call per pair), `backend/app/agent/stages/compare.py` (papers `CLAIMS_DONE` -> `COMPARE_DONE`), wired in `compose.py`, `tests/test_compare.py` (19 tests). 458 pass.
+- Behaviour: library = claims of other papers in the same mission. Relations stored as (a = library claim, b = new claim), always `POTENTIAL` with confidence. Max 10 model calls per paper; the run LLM budget still applies.
+- Rule 5 in code: a CONTRADICTS is downgraded to RELATED if the model did not confirm comparable conditions, datasets or metrics differ, confidence < 0.6 or missing, or either claim has no VERIFIED excerpt. The explanation records the downgrade. Mutation-checked: disabling it fails 4 tests.
+- Edits to earlier tests: `SmartProvider` and the compose script now answer comparison requests; end-of-run paper stage is `COMPARE_DONE` (was `CLAIMS_DONE`); compose call count 11 -> 14.
+- Known limits: pairs judged NONE (or below the 0.3 confidence floor) are not stored, so a later paper may ask about the same pair again (costs a call, never wrong). Gap statements are not built yet (brief). Shortlisting is word overlap only, so paraphrased claims with different vocabulary are missed; embeddings would fix it but add a dependency (ask first).
+- Next: live run against Ollama to tune thresholds; API endpoints for claims/relations; UI.
 
 ### Decision 2026-11-24 — evidence verification text form (rule 4)
 
