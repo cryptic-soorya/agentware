@@ -30,6 +30,7 @@ class RunState(str, Enum):
     RETRIEVE = "RETRIEVE"
     EXTRACT = "EXTRACT"
     ANALYZE = "ANALYZE"
+    CLAIMS = "CLAIMS"
     COMPARE = "COMPARE"
     SYNTHESIZE = "SYNTHESIZE"
     SAVE = "SAVE"
@@ -44,7 +45,8 @@ class RunState(str, Enum):
 # The happy path, in order. IDLE is the start, not a stage.
 PIPELINE: tuple[RunState, ...] = (
     RunState.DISCOVER, RunState.NORMALIZE, RunState.DEDUPLICATE, RunState.EVALUATE,
-    RunState.RETRIEVE, RunState.EXTRACT, RunState.ANALYZE, RunState.COMPARE,
+    RunState.RETRIEVE, RunState.EXTRACT, RunState.ANALYZE, RunState.CLAIMS,
+    RunState.COMPARE,
     RunState.SYNTHESIZE, RunState.SAVE, RunState.DELIVER,
 )
 

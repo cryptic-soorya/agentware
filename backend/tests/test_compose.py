@@ -32,11 +32,12 @@ from test_pdf_extract import make_pdf
 BODY = (Path(__file__).resolve().parents[2] / "fixtures" / "arxiv" / "normal.xml").read_text()
 PDF = make_pdf(["real body text about graphs"])
 
-# Stages that exist today. COMPARE..DELIVER are still stubs by design (plan.md);
+# Stages that exist today. COMPARE, SAVE and DELIVER are still stubs by design (plan.md);
 # when one is built, add it here.
 REAL_STAGES = (
     RunState.DISCOVER, RunState.NORMALIZE, RunState.DEDUPLICATE, RunState.EVALUATE,
     RunState.RETRIEVE, RunState.EXTRACT, RunState.ANALYZE,
+    RunState.CLAIMS, RunState.SYNTHESIZE,
 )
 
 
@@ -89,11 +90,14 @@ class Env:
 
     @staticmethod
     def script(n: int) -> list[str]:
-        """EVALUATE calls the model once per paper, then ANALYZE once per paper."""
+        """EVALUATE calls the model once per paper, then ANALYZE, then CLAIMS once per paper."""
         relevance = json.dumps({"score": 0.9, "reason": "on topic"})
         analysis = json.dumps({"problem": "Scaling GNNs", "methodology": "sampling",
                                "key_findings": ["faster"], "datasets": ["Cora"]})
-        return [relevance] * n + [analysis] * n
+        claims = json.dumps({"claims": [{"text": "Sampling speeds up GNN training",
+                                         "type": "RESULT",
+                                         "excerpts": ["real body text about graphs"]}]})
+        return [relevance] * n + [analysis] * n + [claims] * n
 
     def build(self) -> Orchestrator:
         return build_orchestrator(self.settings, session_factory=self.factory,
@@ -149,15 +153,17 @@ def test_full_run_moves_every_paper_from_discovery_to_analysis(tmp_path, no_real
         papers = list(s.scalars(select(Paper)))
         analyses = list(s.scalars(select(PaperAnalysis)))
     assert len(papers) == 3
-    assert {p.stage for p in papers} == {"ANALYZED"}
+    assert {p.stage for p in papers} == {"CLAIMS_DONE"}
     assert len(analyses) == 3 and all(not a.abstract_only for a in analyses)
     # Extracted text really landed on disk, beside the downloaded PDF.
     assert all(Path(p.local_path).with_suffix(".txt").read_text().strip() for p in papers)
     # Only fake arXiv fetches and local PDF requests happened.
     assert len(env.fetches) == 1
     assert len(no_real_network) == 3 and all("/pdf/" in u for u in no_real_network)
-    # Two stages' worth of model calls: 3 relevance + 3 analysis.
-    assert len(env.provider.calls) == 6
+    # 3 relevance + 3 analysis + 3 claims, then the brief prose. The mock script runs
+    # dry before the brief, so that call plus its repair are both invalid and the
+    # template fallback is used (2 more calls).
+    assert len(env.provider.calls) == 11
 
 
 def test_rerun_does_not_duplicate_papers_or_analyses(tmp_path):

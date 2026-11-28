@@ -49,6 +49,11 @@ def analysis_reply() -> str:
                        "key_findings": ["faster"], "datasets": ["Cora"]})
 
 
+def claims_reply() -> str:
+    return json.dumps({"claims": [{"text": "Sampling speeds up GNN training", "type": "RESULT",
+                                   "excerpts": ["real body text about graphs"]}]})
+
+
 class SmartProvider(MockProvider):
     """Answers by KIND of request, not by call order, so a test can change how many
     papers flow through without re-counting a script. `relevance`/`analysis` are
@@ -61,6 +66,9 @@ class SmartProvider(MockProvider):
         self._ana = list(analysis or [])
 
     def complete(self, request):
+        if "You extract the main claims" in request.instructions:
+            self._script = [claims_reply()]
+            return super().complete(request)
         is_analysis = "You analyse one research paper" in request.instructions
         queue = self._ana if is_analysis else self._rel
         self._script = [queue.pop(0) if queue else (analysis_reply() if is_analysis else relevance_reply())]

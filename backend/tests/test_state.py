@@ -33,7 +33,7 @@ def status(factory, run_id):
 def test_pipeline_matches_plan_section_7():
     assert [s.value for s in PIPELINE] == [
         "DISCOVER", "NORMALIZE", "DEDUPLICATE", "EVALUATE", "RETRIEVE", "EXTRACT",
-        "ANALYZE", "COMPARE", "SYNTHESIZE", "SAVE", "DELIVER",
+        "ANALYZE", "CLAIMS", "COMPARE", "SYNTHESIZE", "SAVE", "DELIVER",
     ]
 
 
