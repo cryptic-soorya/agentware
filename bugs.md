@@ -39,6 +39,8 @@ Be specific and honest. Include what we believed, what was actually true, and wh
 | ID | Title | Severity | Status | Found | Fixed |
 |----|-------|----------|--------|-------|-------|
 | BUG-001 | Keyword prefilter discarded on-topic papers (plural/hyphen mismatch) | Correctness | Fixed | 2026-11-22 | 2026-11-22 |
+| BUG-002 | Audit trail stored model-supplied `tool_name` unredacted | Safety | Fixed | 2026-11-28 | 2026-11-28 |
+| BUG-003 | Exhausted source retries ended the run FAILED with 0 errors | Reliability | Fixed | 2026-11-28 | 2026-11-28 |
 
 ---
 
@@ -56,6 +58,33 @@ Be specific and honest. Include what we believed, what was actually true, and wh
 - Fix (how we fixed it): normalise both sides (lowercase, split on non-alphanumerics so hyphens become spaces, drop a trailing plural "s"), then match whole words only. Kept deliberately crude, and the prefilter stays weak so the model makes the real call. Known remaining miss: abbreviations such as "GNNs" when the abstract never spells the phrase out.
 - Guard: `test_prefilter_tolerates_plurals_and_hyphens` and `test_prefilter_matches_whole_words_only` in `tests/test_relevance.py`, using the real failing titles.
 - Lesson: a filter that rejects without asking the model needs a test built from real data, not from strings we typed to match our own code.
+
+
+### BUG-002 — Audit trail stored model-supplied `tool_name` unredacted
+- Status: Fixed
+- Found: 2026-11-28   Fixed: 2026-11-28
+- Severity: Safety
+- Where: `backend/app/agent/audit.py` (`AuditService.record`), called from `SafetyGate._block`
+- How it was found: hostile-fixture test where a mock model "obeys" an injection and requests a tool whose name contains a configured secret.
+- Symptom: the GATE_BLOCK event kept the secret in its `tool_name` column. `message` and `metadata` were clean.
+- Root cause (why it happened): we believed redaction covered the audit trail because it scrubbed the free-text fields. But a blocked request's tool name comes from the model, so it is untrusted text too, and that field was written as-is (also with no length cap).
+- Why it was a near miss: the redaction guarantee (rule 9) would have been false for exactly the path an attacker controls, and no test had looked at that column.
+- Fix (how we fixed it): `tool_name` and `step` now go through the same scrubber, with a 100-character cap matching the column. Scrubbing happens before truncating so a secret cannot survive by being cut in half.
+- Guard: `test_a_secret_inside_a_requested_tool_name_is_redacted_from_the_audit_trail` in `tests/test_prompt_injection.py` (commit 3c98a53).
+- Lesson: "scrub the audit trail" has to mean every column that can hold text from outside, not the columns we remembered.
+
+### BUG-003 — Exhausted source retries ended the run FAILED with 0 errors
+- Status: Fixed
+- Found: 2026-11-28   Fixed: 2026-11-28
+- Severity: Reliability
+- Where: `backend/app/agent/orchestrator.py` (`_handle_block`)
+- How it was found: failure test feeding repeated 429 and 500 responses from the source.
+- Symptom: run ended FAILED with `errors == 0`, while a source timeout ended PARTIAL with `errors == 1`.
+- Root cause (why it happened): the gate's RETRIES_EXCEEDED block was not in the set of "we hit a limit" codes, so the orchestrator treated a flaky source like a policy breach and never counted the error.
+- Why it was a near miss: the failure was audited, so not silent, but a run dashboard would have shown a failed run with zero errors, which looks like a bug in the agent rather than a bad source.
+- Fix (how we fixed it): RETRIES_EXCEEDED now ends the run PARTIAL and counts one error, the same as a timeout (plan s9: mark source failed, continue).
+- Guard: `test_exhausted_source_retries_end_partial_with_an_error_counted_like_a_timeout` (429 and 500) in `tests/test_failure_modes.py` (commit 0cf908b).
+- Lesson: two different failures of the same dependency should end in the same visible state.
 
 ---
 
