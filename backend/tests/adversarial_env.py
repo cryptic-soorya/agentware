@@ -49,6 +49,24 @@ def analysis_reply() -> str:
                        "key_findings": ["faster"], "datasets": ["Cora"]})
 
 
+class SmartProvider(MockProvider):
+    """Answers by KIND of request, not by call order, so a test can change how many
+    papers flow through without re-counting a script. `relevance`/`analysis` are
+    optional scripts (an Exception item is raised); when a script runs dry the good
+    default reply is used."""
+
+    def __init__(self, relevance=None, analysis=None):
+        super().__init__()
+        self._rel = list(relevance or [])
+        self._ana = list(analysis or [])
+
+    def complete(self, request):
+        is_analysis = "You analyse one research paper" in request.instructions
+        queue = self._ana if is_analysis else self._rel
+        self._script = [queue.pop(0) if queue else (analysis_reply() if is_analysis else relevance_reply())]
+        return super().complete(request)
+
+
 class Network:
     """Records every request the PDF downloader makes and answers locally."""
 
@@ -84,7 +102,7 @@ class Env:
                                  pdf_cache_dir=tmp_path / "pdfs", **settings)
         self.audit = AuditService(self.factory)
         self.gate = SafetyGate(self.settings, self.factory, self.audit)
-        self.provider = provider or MockProvider([relevance_reply()] * 10 + [analysis_reply()] * 10)
+        self.provider = provider or SmartProvider()
         self.router = LLMRouter(self.gate, self.audit, local=self.provider)
         self.network = network or Network()
         self.feed_calls: list[str] = []
