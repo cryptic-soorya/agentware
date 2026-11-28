@@ -1,0 +1,210 @@
+{
+  "_synthetic": "All claims are synthetic, author-written for evaluation. They do not describe real papers, authors or results. Method and dataset names (Method X, ImgBench-S, ...) are fictional.",
+  "_gold_note": "Gold labels were written by the author (a student) and have NOT been reviewed by a domain expert. Treat scores as a rough sanity check, not a benchmark.",
+  "_labels": "SUPPORTS, CONTRADICTS, RELATED, NONE. NONE means no relation row should be stored (DB ClaimRelation.relation_type has no NONE value). The DB also lists EXTENDS, which this set does not cover.",
+  "pairs": [
+    {
+      "id": "P01",
+      "claim_a": "Adding a learned positional bias to the attention scores improves long-document classification accuracy.",
+      "claim_b": "Introducing trainable position biases in attention raises accuracy on long-document classification.",
+      "gold": "SUPPORTS",
+      "note": "Direct paraphrase, same claim."
+    },
+    {
+      "id": "P02",
+      "claim_a": "Pretraining on synthetic noisy text makes the encoder more robust to typos at test time.",
+      "claim_b": "Encoders pretrained with synthetic noise show smaller accuracy drops when test inputs contain typos.",
+      "gold": "SUPPORTS",
+      "note": "Paraphrase with same direction and same condition."
+    },
+    {
+      "id": "P03",
+      "claim_a": "Method X reaches 82% top-1 accuracy on the image benchmark when trained with 10% of the labels.",
+      "claim_b": "With only a tenth of the labels, Method X attains about 82% top-1 accuracy on the same image benchmark.",
+      "dataset_a": "ImgBench-S",
+      "dataset_b": "ImgBench-S",
+      "gold": "SUPPORTS",
+      "note": "Same number, dataset and setting, reworded."
+    },
+    {
+      "id": "P04",
+      "claim_a": "Distilling the large model into a small one retains most of its summarization quality.",
+      "claim_b": "A distilled small model keeps nearly all of the large model's summarization quality.",
+      "gold": "SUPPORTS",
+      "note": "Paraphrase."
+    },
+    {
+      "id": "P05",
+      "claim_a": "Curriculum ordering of training examples speeds up convergence for the transformer on the translation task.",
+      "claim_b": "On the same translation task, sorting examples from easy to hard makes the transformer converge in fewer steps.",
+      "dataset_a": "TransTask-S",
+      "dataset_b": "TransTask-S",
+      "gold": "SUPPORTS",
+      "note": "Independent wording, same finding and task."
+    },
+    {
+      "id": "P06",
+      "claim_a": "Mixing 20% synthetic dialogues into fine-tuning data improves response diversity.",
+      "claim_b": "Fine-tuning with about one fifth synthetic dialogue data yields more diverse responses.",
+      "gold": "SUPPORTS",
+      "note": "Paraphrase with matching amount and outcome."
+    },
+    {
+      "id": "P07",
+      "claim_a": "Under a fixed 1M-step budget on ImgBench-S, Method X outperforms the baseline in top-1 accuracy.",
+      "claim_b": "Under a fixed 1M-step budget on ImgBench-S, Method X performs worse than the baseline in top-1 accuracy.",
+      "dataset_a": "ImgBench-S",
+      "dataset_b": "ImgBench-S",
+      "conditions": "same budget, same metric",
+      "gold": "CONTRADICTS",
+      "note": "Opposite finding, same dataset, metric and budget."
+    },
+    {
+      "id": "P08",
+      "claim_a": "Increasing model depth from 12 to 24 layers improves perplexity on the held-out text corpus.",
+      "claim_b": "Increasing model depth from 12 to 24 layers worsens perplexity on the same held-out text corpus.",
+      "dataset_a": "TextCorpus-S",
+      "dataset_b": "TextCorpus-S",
+      "conditions": "same setup",
+      "gold": "CONTRADICTS",
+      "note": "Opposite direction, same corpus and change."
+    },
+    {
+      "id": "P09",
+      "claim_a": "Dropout of 0.1 reduces overfitting for the small classifier trained on SentBench-S.",
+      "claim_b": "Dropout of 0.1 does not reduce overfitting for the small classifier trained on SentBench-S; the validation gap is unchanged.",
+      "dataset_a": "SentBench-S",
+      "dataset_b": "SentBench-S",
+      "conditions": "same model, same dropout",
+      "gold": "CONTRADICTS",
+      "note": "Opposite findings with identical conditions."
+    },
+    {
+      "id": "P10",
+      "claim_a": "Reward model ensembling lowers reward over-optimization in the RLHF setup with the 1B policy.",
+      "claim_b": "Reward model ensembling does not lower over-optimization in the same RLHF setup with the 1B policy; it increases it.",
+      "conditions": "same policy, same RLHF recipe",
+      "gold": "CONTRADICTS",
+      "note": "Same setup, opposite result."
+    },
+    {
+      "id": "P11",
+      "claim_a": "Data augmentation by back-translation improves low-resource BLEU on the 50k-sentence translation set.",
+      "claim_b": "Back-translation hurts BLEU on the same 50k-sentence translation set.",
+      "dataset_a": "LowRes-S",
+      "dataset_b": "LowRes-S",
+      "gold": "CONTRADICTS",
+      "note": "Same dataset and metric, opposite result."
+    },
+    {
+      "id": "P12",
+      "claim_a": "The frozen encoder matches full fine-tuning on the entity-recognition benchmark.",
+      "claim_b": "Frozen-encoder training is clearly worse than full fine-tuning on the same entity-recognition benchmark.",
+      "dataset_a": "EntBench-S",
+      "dataset_b": "EntBench-S",
+      "gold": "CONTRADICTS",
+      "note": "Opposite on the same benchmark and comparison."
+    },
+    {
+      "id": "P13",
+      "claim_a": "Method X outperforms the baseline in top-1 accuracy on ImgBench-S.",
+      "claim_b": "Method X performs worse than the baseline in top-1 accuracy on ImgBench-Shifted.",
+      "dataset_a": "ImgBench-S",
+      "dataset_b": "ImgBench-Shifted",
+      "gold": "RELATED",
+      "note": "Same method, different dataset (distribution shift). Not a contradiction."
+    },
+    {
+      "id": "P14",
+      "claim_a": "Method X improves accuracy over the baseline on the English sentiment set.",
+      "claim_b": "Method X does not improve accuracy over the baseline on the Hindi sentiment set.",
+      "dataset_a": "SentEN-S",
+      "dataset_b": "SentHI-S",
+      "gold": "RELATED",
+      "note": "Different languages and datasets; results may legitimately differ."
+    },
+    {
+      "id": "P15",
+      "claim_a": "The larger model achieves lower perplexity than the smaller model.",
+      "claim_b": "The larger model is slower and has higher inference latency than the smaller model.",
+      "gold": "RELATED",
+      "note": "Different metrics, both can be true."
+    },
+    {
+      "id": "P16",
+      "claim_a": "Pruning 50% of heads leaves accuracy unchanged on the classification task.",
+      "claim_b": "Pruning 90% of heads sharply reduces accuracy on the classification task.",
+      "conditions": "50% vs 90% pruning",
+      "gold": "RELATED",
+      "note": "Different pruning ratios (conditions); not a conflict."
+    },
+    {
+      "id": "P17",
+      "claim_a": "Fine-tuning with 100 labeled examples gives poor accuracy for Method Y.",
+      "claim_b": "Fine-tuning with 10,000 labeled examples gives strong accuracy for Method Y.",
+      "conditions": "100 vs 10,000 labels",
+      "gold": "RELATED",
+      "note": "Different data regimes, consistent with each other."
+    },
+    {
+      "id": "P18",
+      "claim_a": "Method Z beats the baseline on F1 for the question-answering set.",
+      "claim_b": "Method Z is worse than the baseline on exact-match for the question-answering set.",
+      "dataset_a": "QABench-S",
+      "dataset_b": "QABench-S",
+      "gold": "RELATED",
+      "note": "Different metrics; at most a potential tension, not a contradiction."
+    },
+    {
+      "id": "P19",
+      "claim_a": "Contrastive pretraining improves retrieval recall on the product-search set.",
+      "claim_b": "Contrastive pretraining is applied to retrieval on a medical-search set; recall gains there were not measured.",
+      "dataset_a": "ProdSearch-S",
+      "dataset_b": "MedSearch-S",
+      "gold": "RELATED",
+      "note": "Same method and task area, no stated result on the second; related only."
+    },
+    {
+      "id": "P20",
+      "claim_a": "Sparse attention reduces memory use for sequences beyond 16k tokens.",
+      "claim_b": "A new benchmark of protein-structure predictions covers 3,000 targets.",
+      "gold": "NONE",
+      "note": "Unrelated topics."
+    },
+    {
+      "id": "P21",
+      "claim_a": "Label smoothing improves calibration of the image classifier.",
+      "claim_b": "Speech recognition error rates fall when using longer audio context windows.",
+      "gold": "NONE",
+      "note": "Unrelated: different tasks and techniques."
+    },
+    {
+      "id": "P22",
+      "claim_a": "The proposed scheduler halves training time for graph neural networks.",
+      "claim_b": "Human raters preferred the new captioning model in blind comparisons.",
+      "gold": "NONE",
+      "note": "Unrelated."
+    },
+    {
+      "id": "P23",
+      "claim_a": "Quantizing weights to 4 bits keeps accuracy within one point for the language model.",
+      "claim_b": "Synthetic tabular data generators preserve column correlations.",
+      "gold": "NONE",
+      "note": "Unrelated."
+    },
+    {
+      "id": "P24",
+      "claim_a": "Chain-of-thought prompting helps arithmetic word problems in large language models.",
+      "claim_b": "A robot-arm controller learns grasping from 200 demonstrations.",
+      "gold": "NONE",
+      "note": "Unrelated."
+    },
+    {
+      "id": "P25",
+      "claim_a": "Weight decay of 0.01 stabilizes training of the vision transformer.",
+      "claim_b": "A tokenizer vocabulary of 32k suits multilingual text.",
+      "gold": "NONE",
+      "note": "Unrelated settings."
+    }
+  ]
+}
