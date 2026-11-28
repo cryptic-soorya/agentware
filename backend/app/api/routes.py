@@ -13,7 +13,7 @@ script cannot pile up unbounded concurrent runs.
 """
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -26,7 +26,7 @@ from app.agent.kill_switch import KillSwitch, RunNotFound
 from app.agent.orchestrator import Orchestrator
 from app.agent.state import TERMINAL_STATUSES
 from app.config import Settings
-from app.db.models import Mission, ResearchRun
+from app.db.models import Mission, Paper, PaperAnalysis, ResearchRun
 
 router = APIRouter(prefix="/api")
 
@@ -99,6 +99,43 @@ class EventOut(BaseModel):
     metadata: dict[str, Any]
 
 
+class PaperOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    external_id: str
+    source: str
+    title: str
+    abstract: str | None
+    authors: list[str]
+    publication_date: date | None
+    pdf_url: str | None
+    relevance_score: float | None
+    decision_reason: str | None
+    stage: str
+    status: str
+    created_at: datetime
+
+
+class AnalysisOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    problem: str | None
+    methodology: str | None
+    key_findings: list[str]
+    limitations: list[str]
+    future_work: list[str]
+    datasets: list[str]
+    metrics: list[str]
+    abstract_only: bool
+    model_version: str | None
+    created_at: datetime
+
+
+class PaperDetailOut(PaperOut):
+    # Default None: `Paper` has no `analysis` attribute, so validating from the
+    # ORM row must not demand one; the route fills it in.
+    analysis: AnalysisOut | None = None
+
+
 class StopOut(BaseModel):
     run_id: int
     already_stopped: bool
@@ -123,6 +160,33 @@ def create_mission(body: MissionIn, request: Request) -> Mission:
 def list_missions(request: Request) -> list[Mission]:
     with services(request).session_factory() as s:
         return list(s.scalars(select(Mission).order_by(Mission.id)))
+
+
+# ---------- papers (read only) ----------
+
+
+@router.get("/papers", response_model=list[PaperOut])
+def list_papers(request: Request, status: str | None = None, limit: int = 100) -> list[Paper]:
+    """Newest first. Discarded papers are included on purpose: the library must
+    show what was thrown away and why, not only what was kept."""
+    limit = max(1, min(limit, 200))  # bounded page size
+    with services(request).session_factory() as s:
+        stmt = select(Paper).order_by(Paper.id.desc()).limit(limit)
+        if status is not None:
+            stmt = stmt.where(Paper.status == status)
+        return list(s.scalars(stmt))
+
+
+@router.get("/papers/{paper_id}", response_model=PaperDetailOut)
+def get_paper(paper_id: int, request: Request) -> PaperDetailOut:
+    with services(request).session_factory() as s:
+        paper = s.get(Paper, paper_id)
+        if paper is None:
+            raise HTTPException(404, "paper not found")
+        analysis = s.scalar(select(PaperAnalysis).where(PaperAnalysis.paper_id == paper_id))
+        detail = PaperDetailOut.model_validate(paper)
+        detail.analysis = AnalysisOut.model_validate(analysis) if analysis else None
+        return detail
 
 
 # ---------- runs ----------

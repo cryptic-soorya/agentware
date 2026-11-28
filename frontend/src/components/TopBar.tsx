@@ -4,7 +4,9 @@ import { api } from '../api/client'
 // Poll once a second: looks live in the demo, far simpler than SSE (plan.md).
 const POLL_MS = 1000
 
-export function TopBar() {
+import type { View } from '../App'
+
+export function TopBar({ view, onView }: { view: View; onView: (v: View) => void }) {
   const qc = useQueryClient()
   const runs = useQuery({ queryKey: ['runs'], queryFn: () => api.listRuns(10), refetchInterval: POLL_MS })
 
@@ -21,6 +23,18 @@ export function TopBar() {
     <header className="flex h-12 items-center justify-between border-b border-border bg-surface px-4">
       <div className="flex items-center gap-4">
         <span className="font-semibold tracking-wide">SYNAPSE</span>
+        <nav className="flex gap-1">
+          {(['run', 'library'] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => onView(v)}
+              className={`rounded px-2 py-1 text-xs capitalize ${v === view ? 'bg-bg text-text' : 'text-muted hover:text-text'}`}
+            >
+              {v}
+            </button>
+          ))}
+        </nav>
         {runs.isError ? (
           <span className="text-muted">Backend unreachable</span>
         ) : active ? (

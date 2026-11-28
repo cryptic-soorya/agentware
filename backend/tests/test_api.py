@@ -179,3 +179,49 @@ def test_list_runs_limit_is_bounded(tmp_path):
             assert (await c.get("/api/runs?limit=100000")).status_code == 200
 
     asyncio.run(go())
+
+
+# ---------- papers (read only) ----------
+
+
+def seed_papers(tmp_path):
+    from app.db.models import Paper, PaperAnalysis
+
+    app = make_app(tmp_path)
+    factory = app.state.services.session_factory
+    with factory() as s:
+        kept = Paper(external_id="1", source="arxiv", title="Kept", status="ACTIVE", stage="ANALYZED")
+        gone = Paper(external_id="2", source="arxiv", title="Gone", status="DISCARDED",
+                     stage="EVALUATED", decision_reason="off topic")
+        s.add_all([kept, gone])
+        s.flush()
+        s.add(PaperAnalysis(paper_id=kept.id, problem="p", key_findings=["f"], abstract_only=True))
+        s.commit()
+        return app, kept.id, gone.id
+
+
+def test_papers_list_includes_discarded_with_reason(tmp_path):
+    async def go():
+        app, _, _ = seed_papers(tmp_path)
+        async with client(app) as c:
+            body = (await c.get("/api/papers")).json()
+            assert {p["title"] for p in body} == {"Kept", "Gone"}
+            gone = next(p for p in body if p["title"] == "Gone")
+            assert gone["decision_reason"] == "off topic"
+            only = (await c.get("/api/papers", params={"status": "DISCARDED"})).json()
+            assert [p["title"] for p in only] == ["Gone"]
+
+    asyncio.run(go())
+
+
+def test_paper_detail_has_analysis_only_when_one_exists(tmp_path):
+    async def go():
+        app, kept_id, gone_id = seed_papers(tmp_path)
+        async with client(app) as c:
+            kept = (await c.get(f"/api/papers/{kept_id}")).json()
+            assert kept["analysis"]["problem"] == "p"
+            assert kept["analysis"]["abstract_only"] is True
+            assert (await c.get(f"/api/papers/{gone_id}")).json()["analysis"] is None
+            assert (await c.get("/api/papers/9999")).status_code == 404
+
+    asyncio.run(go())

@@ -53,3 +53,36 @@ export interface StopResult {
   cancelled_tasks: number
   stuck_tasks: number
 }
+
+export interface Paper {
+  id: number
+  external_id: string
+  source: string
+  title: string
+  abstract: string | null
+  authors: string[]
+  publication_date: string | null
+  pdf_url: string | null
+  relevance_score: number | null
+  decision_reason: string | null
+  stage: string
+  status: string
+  created_at: string
+}
+
+export interface Analysis {
+  problem: string | null
+  methodology: string | null
+  key_findings: string[]
+  limitations: string[]
+  future_work: string[]
+  datasets: string[]
+  metrics: string[]
+  abstract_only: boolean
+  model_version: string | null
+  created_at: string
+}
+
+export interface PaperDetail extends Paper {
+  analysis: Analysis | null
+}

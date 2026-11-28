@@ -21,14 +21,14 @@ Update this at the end of every working session. Newest entry goes at the top of
 | Relevance engine | P1 | Done (tested, not yet run live end to end) | `analysis/relevance.py` + `stages/evaluate.py`; LLM layer (provider, mock, Ollama, router) done; Gemini blocked on billing |
 | PDF retrieval + extraction | P1 | Done (tested, one live paper) | Tools `pdf_download` + `pdf_extract` and stages `stages/fulltext.py` (RETRIEVE, EXTRACT; 23 tests). Not yet composed into a runnable app (no composition root) |
 | Paper analysis (validated) | P1 | Done (tested, not yet run live) | `analysis/paper_analysis.py` (12 tests) + `stages/analyze.py` (14 tests). Composed in `agent/compose.py`; offline full run tested, live run not done |
-| Claims + evidence (verified) | P2 | Not started | |
+| Claims + evidence (verified) | P2 | Done (tested, not yet run live) | `claims/extraction.py` + `stages/claims.py`; own `RunState.CLAIMS`; prompt wording and 1500-token cap are untuned guesses |
 | Claim comparison | P2 | Not started | |
-| Reading brief | P1 | Not started | |
+| Reading brief | P1 | Done (tested, not yet run live) | `briefs/generator.py` + `stages/brief.py` in SYNTHESIZE; ranking and labels are code, the model writes prose only; template fallback |
 | API | P1 | In progress | `api/routes.py`: missions, runs, events, stop. No endpoints for papers, claims or briefs yet (those stages don't exist). No auth (see open items) |
 | UI (live run, library, paper, brief, safety) | P2 | Not started | |
 | Eval set (20-30 claim pairs) | P2 | Not started | |
 | Failure tests | P2 | Not started | |
-| Prompt-injection tests | P2 | Not started | |
+| Prompt-injection tests | P2 | Done (mock model) | `test_prompt_injection.py`, `fixtures/hostile/`; not yet tried against real Ollama output |
 | Trap Pack run | — | Not started | Need to learn what it is first |
 | README / AGENT.md / SAFETY.md | — | Not started | |
 | Demo video | — | Not started | 3 minutes max |
@@ -66,13 +66,37 @@ Status values: Not started · In progress · Done · Blocked · Cut
 ## Open items
 
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
-- **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). Still open: ONE canonical text form shared by the extractor and the evidence verifier (rule 4). Decide when building the evidence check.
+- **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). ~~Canonical text form for the evidence verifier~~ — DECIDED 2026-11-24, see below.
+
+### Decision 2026-11-24 — evidence verification text form (rule 4)
+
+- **The stored `.txt` stays raw** (what pypdf gave us, NULs removed). It is the single source of truth. We never rewrite it. CORRECTION (same day): page numbers can NOT be recovered from it, because the page separator is `"\n\n"`, the same as a paragraph break. `evidence.page_number` stays empty unless the extractor is changed to mark pages.
+- **Normalisation happens at compare time, on BOTH sides**, in one function `normalize_for_match(text)` (new file `claims/evidence.py`): Unicode NFKC (turns ligatures like "ﬁ" into "fi"), rejoin words hyphenated across a line break, collapse all whitespace runs to one space, casefold. The excerpt must then be a plain substring of the normalised paper text. No fuzzy matching: a near-miss is UNVERIFIED, not "probably fine".
+- **Why not normalise on write:** it would destroy page boundaries and change what the analysis stage already read. **Why not fuzzy match:** it would let a paraphrased or invented quote pass as evidence, which is the exact failure rule 4 exists to stop.
+- **Minimum excerpt length** (20 normalised characters, approved by Soorya) so a trivial quote like "the model" cannot "verify" anything.
+- **Abstract-only papers:** the excerpt is checked against the abstract and the evidence row records that the source was the abstract. The brief must show it as abstract-level evidence.
+- **Status values:** VERIFIED (found) or UNVERIFIED (not found, too short, or no text). Unverified evidence is stored and shown with its badge, never hidden and never presented as fact.
+- **Build order:** (1) DONE 2026-11-24: `claims/evidence.py` (`verify_excerpt`, `normalize_for_match`) + `tests/test_evidence.py` (19 tests; 3 mutation checks each failed a test). Not yet wired to anything, and only tested on synthetic text, not on real extracted PDFs; (2) claim extraction logic (one HARD-tier call, Pydantic-validated, one repair, partial fallback); (3) CLAIMS stage + endpoint. Not started.
 - ~~`.env.example` missing~~ — recreated 2026-11-23.
 - **No paper / claim / brief endpoints.** Blocked on the stages that produce that data (PDF extraction, analysis, claims, brief). Add each endpoint together with its stage so it is never a stub.
 
 ---
 
 ## Session log
+
+### 2026-11-28 — Claims, brief and adversarial tests (three parallel sessions) + wiring
+- Done: three subagent sessions, each in its own git worktree, built (1) claim + evidence extraction, (2) the reading brief, (3) hostile-fixture and failure tests. Merged all three, then wired claims and brief into `compose.py`. 439 tests pass, 0 xfail.
+- Decisions: new `RunState.CLAIMS` between ANALYZE and COMPARE (own step in the trace). Brief picks papers by `PaperAnalysis.created_at >= run.started_at` because papers carry no run id. Paper stage `CLAIMS_DONE` is what a compare stage should select on.
+- Bugs found and fixed: BUG-002 (audit `tool_name` unredacted), BUG-003 (retries exhausted -> FAILED with 0 errors). See `bugs.md`.
+- Not verified: nothing here has run against a real model. Brief prose tier (`SMALL`) and claim prompt are guesses.
+- Test gaps (from the adversarial session): no injection tests for compare/brief with hostile claims, no DB-failure or concurrency-cap tests.
+- Next: claim comparison stage (COMPARE), then a live end-to-end run on the demo paper pair.
+
+### 2026-11-24 — Frontend: Library, Paper detail, Badge, tabs
+- Done: backend `GET /api/papers` (optional `status`, capped page size, discarded papers included on purpose) and `GET /api/papers/{id}` (with its analysis or `null`) in `api/routes.py`, 2 new tests (13 pass in `test_api.py`). Frontend: types and client calls, `Badge.tsx` (Verified / Unverified / Potential), `Library.tsx`, `PaperDetail.tsx`, Run / Library tabs in `TopBar.tsx`, view switching in `App.tsx`. `npm run build` (tsc + vite) and `oxlint` clean.
+- Decision: no Brief, claims or Safety Center screen yet. Brief and claims have no backend data (stages not built); building them now would be stubs.
+- NOT verified: the new screens were not opened in a browser (only typecheck, build and the API tests); `Badge` is not used anywhere yet (waits for claims); the full backend suite was not re-run, only `test_api.py`.
+- Next options: (a) Safety Center from existing run data and events (needs a decision on what it shows); (b) claims + evidence stage, which unlocks Badge and the Brief screen.
 
 ### 2026-11-23 — First live end-to-end run
 - Done: one real run via `build_orchestrator` (real arXiv, real PDFs, real `qwen3.5:9b` through Ollama, `mock_mode=False`, `max_papers_per_run=2`), using a throwaway script in the scratchpad (not in the repo) and a separate DB. Result: COMPLETE, 2 papers found, 0 errors, both papers ANALYZED, 2 `paper_analysis` rows with `abstract_only` False (so full text was extracted and used), relevance 0.95 and 0.85. The audit trail shows the whole chain (DISCOVER, NORMALIZE, DEDUPLICATE, EVALUATE, RETRIEVE, EXTRACT, ANALYZE, then the stub stages to COMPLETE) with no blocks or errors.
