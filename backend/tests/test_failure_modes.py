@@ -53,12 +53,6 @@ def test_source_that_keeps_failing_is_retried_a_bounded_number_of_times_and_audi
     assert env.papers() == [] and env.provider.calls == [] and env.network.requests == []
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "POSSIBLE BUG: when arXiv keeps returning 429/5xx, retries run out and the gate raises "
-    "RETRIES_EXCEEDED. Orchestrator._handle_block treats that as non-budget, so the run ends "
-    "FAILED with errors == 0 (a source timeout ends PARTIAL with errors == 1, and plan s9 "
-    "says 'mark source failed, continue'). Suspected cause: RETRIES_EXCEEDED is not in "
-    "_BUDGET_CODES and the discovery stage does not catch GateBlocked(RETRIES_EXCEEDED)."))
 @pytest.mark.parametrize("status", [429, 500])
 def test_exhausted_source_retries_end_partial_with_an_error_counted_like_a_timeout(
         tmp_path, monkeypatch, status):

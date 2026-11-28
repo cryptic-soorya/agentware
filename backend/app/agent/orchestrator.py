@@ -38,6 +38,9 @@ _QUIET_CODES = {BlockCode.STOPPED, BlockCode.RUN_NOT_ACTIVE}
 _BUDGET_CODES = {
     BlockCode.DURATION_EXCEEDED, BlockCode.BUDGET_LLM_CALLS, BlockCode.BUDGET_TOKENS,
     BlockCode.BUDGET_PAPERS,
+    # Source kept failing: the retry cap is a limit we hit, not a policy breach,
+    # so keep what we have (plan s9: mark source failed, continue).
+    BlockCode.RETRIES_EXCEEDED,
 }
 
 
@@ -111,6 +114,8 @@ class Orchestrator:
         if exc.code in _QUIET_CODES:
             return  # stopped or already finished; nothing more to do
         end_state = RunState.PARTIAL if exc.code in _BUDGET_CODES else RunState.FAILED
+        if exc.code is BlockCode.RETRIES_EXCEEDED:
+            self._count_error(run_id)  # a failed source is an error, like a timeout
         self._end_with(run_id, end_state, f"gate blocked the run: {exc}")
 
     def _handle_failure(self, run_id: int, exc: Exception) -> None:
