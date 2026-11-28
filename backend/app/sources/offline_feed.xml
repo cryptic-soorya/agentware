@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OFFLINE DEMO FEED. Synthetic: these papers do not exist. Served only in mock
+     mode so the pipeline runs with no network. No PDF links on purpose: each
+     paper takes the designed abstract-only fallback. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/">
+  <title>Offline demo feed</title>
+  <entry>
+    <id>http://arxiv.org/abs/2601.90001v1</id>
+    <title>[Offline demo] Residual connections reduce oversmoothing in deep graph neural networks</title>
+    <summary>Residual connections reduce oversmoothing in deep graph neural networks on citation benchmarks. We train models of up to 32 layers and measure node representation similarity. This is a synthetic abstract for offline demonstration.</summary>
+    <published>2026-01-10T09:00:00Z</published>
+    <link href="https://arxiv.org/abs/2601.90001v1" rel="alternate" type="text/html"/>
+    <author><name>Demo Author A</name></author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2601.90002v1</id>
+    <title>[Offline demo] Normalisation layers limit oversmoothing in graph neural networks</title>
+    <summary>Normalisation layers limit oversmoothing in deep graph neural networks on citation benchmarks. We compare several normalisation schemes across depths. This is a synthetic abstract for offline demonstration.</summary>
+    <published>2026-01-11T09:00:00Z</published>
+    <link href="https://arxiv.org/abs/2601.90002v1" rel="alternate" type="text/html"/>
+    <author><name>Demo Author B</name></author>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2601.90003v1</id>
+    <title>[Offline demo] Neighbour sampling speeds up graph neural networks training at scale</title>
+    <summary>Neighbour sampling speeds up graph neural networks training on large graphs while oversmoothing stays a concern. We report training time against graph size. This is a synthetic abstract for offline demonstration.</summary>
+    <published>2026-01-12T09:00:00Z</published>
+    <link href="https://arxiv.org/abs/2601.90003v1" rel="alternate" type="text/html"/>
+    <author><name>Demo Author C</name></author>
+  </entry>
+</feed>

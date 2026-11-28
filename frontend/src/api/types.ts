@@ -86,3 +86,32 @@ export interface Analysis {
 export interface PaperDetail extends Paper {
   analysis: Analysis | null
 }
+
+export interface Evidence {
+  id: number
+  section: string | null
+  page_number: number | null
+  excerpt: string
+  // Shown exactly as stored; the UI never upgrades UNVERIFIED.
+  verification_status: string
+}
+
+export interface Claim {
+  id: number
+  paper_id: number
+  claim_text: string
+  claim_type: string | null
+  confidence: number | null
+  dataset: string | null
+  methodology: string | null
+  metric: string | null
+  evidence: Evidence[]
+}
+
+export interface Brief {
+  id: number
+  mission_id: number
+  run_id: number
+  content: string
+  created_at: string
+}

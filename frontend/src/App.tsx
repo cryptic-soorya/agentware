@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api } from './api/client'
+import { Brief } from './components/Brief'
 import { Library } from './components/Library'
 import { MissionPanel } from './components/MissionPanel'
 import { PaperDetail } from './components/PaperDetail'
@@ -33,7 +34,7 @@ export default function App() {
             <MissionPanel onRunStarted={setPicked} />
             <div className="space-y-6">
               <RunList selected={selected} onSelect={setPicked} />
-              {selected !== null ? <Trace runId={selected} /> : <p className="text-sm text-muted">Select or start a run to see its trace.</p>}
+              {selected !== null ? <><Trace runId={selected} /><Brief runId={selected} /></> : <p className="text-sm text-muted">Select or start a run to see its trace.</p>}
             </div>
           </div>
         )}

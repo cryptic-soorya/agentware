@@ -111,7 +111,7 @@ def test_router_needs_at_least_one_provider(tmp_path):
 def test_build_router_mock_mode_runs_without_any_model(tmp_path):
     gate, audit, _, run_id = build(tmp_path)
     router = build_router(gate, audit, Settings(_env_file=None, mock_mode=True))
-    assert router.generate(run_id, REQ, purpose="t").text == "[mock response]"
+    assert router.generate(run_id, REQ, purpose="t").text == "[offline demo response]"  # DemoProvider, not the bare mock
 
 
 def test_build_router_real_mode_is_ollama_only_for_now(tmp_path):

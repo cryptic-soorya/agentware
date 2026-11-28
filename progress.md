@@ -92,6 +92,15 @@ Status values: Not started · In progress · Done · Blocked · Cut
 
 ## Session log
 
+### 2026-11-28 — API wired to the real pipeline + offline mock mode (first end-to-end run)
+- Done: `main.py` now uses `build_orchestrator` (reusing its kill switch, audit and session factory) so API/UI runs execute real stages. Mock mode is now fully offline: `sources/offline.py` + `sources/offline_feed.xml` (3 synthetic papers, no PDF links, so each takes the abstract-only fallback) fed through the normal `ArxivClient`; `llm/demo.py` `DemoProvider` gives valid replies per task and quotes the abstract's first sentence as claim evidence so rule 4 really verifies it. `build_router` returns it in mock mode. One test expectation changed on purpose (`test_build_router_mock_mode...` now expects the demo reply). 472 pass, 1 skipped.
+- VERIFIED (real server, throwaway DB, mock mode, through the HTTP API): run COMPLETE, 3 found, 3 processed, 0 errors, 14 LLM calls; papers reach `COMPARE_DONE`; claims have VERIFIED abstract evidence; 3 relations stored as RELATED/POTENTIAL 0.5; brief saved (template prose, because the demo model's brief reply is invalid by design; audited as a fallback).
+- Why: the first end-to-end attempt hit arXiv rate limiting (timeout, then 429) from this machine; the run degraded visibly to PARTIAL with the error in the trace. Real arXiv is therefore NOT verified through the API yet.
+- NOT verified: the UI in a browser (frontend typechecks and lints; screens never opened); a real model (Ollama was not running); kill switch mid-run through the API; Docker with the offline feed (feed is inside `app/`, so it should be copied, not tested).
+- Known limits: demo scores, analyses and relations are fixed text, not judgement. The offline feed ignores the query (always the same 3 papers), so keywords that don't match them yield zero kept papers.
+- Frontend edits by Soorya (`App.tsx`, `client.ts`, `types.ts`, `PaperDetail.tsx`, `Brief.tsx`) are still uncommitted and were not touched.
+- Next: click through the UI against the offline backend; live run on Ollama; discovery date window; eval harness.
+
 ### 2026-11-28 — Three parallel sessions merged (API, eval set, docs)
 - Done: committed COMPARE, then merged three worktree branches with no conflicts. (1) `GET /api/papers/{id}/claims`, `GET /api/relations`, `GET /api/runs/{id}/brief` (read-only, DB status passed through, never upgraded; 7 tests). (2) `fixtures/eval/claim_pairs.json` (25 synthetic pairs: 6 SUPPORTS, 6 CONTRADICTS, 7 RELATED, 6 NONE) + `tests/eval_scoring.py` (counts false contradictions separately; 7 tests). (3) `README.md`, `docs/AGENT.md`, `docs/SAFETY.md`. 472 pass, 1 skipped.
 - Found by the docs session, confirmed by me: `backend/app/main.py:33` builds a bare `Orchestrator`, so runs started through the API use STUB stages. Only `build_orchestrator` (compose.py) runs the real pipeline. **Biggest gap between built and demoable.**

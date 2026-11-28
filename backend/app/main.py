@@ -12,26 +12,26 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.agent.audit import AuditService
-from app.agent.kill_switch import KillSwitch
-from app.agent.orchestrator import Orchestrator
-from app.agent.safety_gate import SafetyGate
+from app.agent.compose import build_orchestrator
 from app.api.routes import Services, router
 from app.config import get_settings
-from app.db.session import get_session_factory, init_db, make_engine
 
 
 def build_services() -> Services:
     settings = get_settings()
-    engine = make_engine(settings.database_path)
-    init_db(engine)
-    factory = get_session_factory(engine)
-    # The key is passed so the audit service can scrub it by value (rule 9).
-    audit = AuditService(factory, secrets=[settings.gemini_api_key])
-    gate = SafetyGate(settings, factory, audit)
-    kill_switch = KillSwitch(factory, audit)
-    orchestrator = Orchestrator(factory, gate, audit, kill_switch)
-    return Services(settings, factory, audit, kill_switch, orchestrator)
+    # The real pipeline (compose.py), not a bare Orchestrator: a bare one runs
+    # stub stages, so a run started from the UI would do nothing real.
+    orchestrator = build_orchestrator(settings)
+    # Reuse the orchestrator's own audit, kill switch and session factory. The
+    # stop endpoint must cancel the tasks THIS orchestrator launched, so a
+    # second KillSwitch instance would stop nothing.
+    return Services(
+        settings,
+        orchestrator.session_factory,
+        orchestrator.audit,
+        orchestrator.kill_switch,
+        orchestrator,
+    )
 
 
 @asynccontextmanager

@@ -29,7 +29,8 @@ from app.agent.state import RunState
 from app.config import Settings
 from app.db.session import get_session_factory, init_db, make_engine
 from app.llm.router import LLMRouter, build_router
-from app.sources.arxiv import ArxivClient
+from app.sources.arxiv import ArxivClient, default_fetch
+from app.sources.offline import offline_fetch
 from app.tools.pdf_download import PdfDownloader
 from app.tools.pdf_extract import PdfExtractor
 
@@ -72,7 +73,11 @@ def build_orchestrator(
     kill_switch = KillSwitch(session_factory, audit)
 
     router = router or build_router(gate, audit, settings)
-    arxiv_client = arxiv_client or ArxivClient(gate)
+    if arxiv_client is None:
+        # Mock mode must run with no network (CLAUDE.md), so it reads the bundled
+        # feed. The client, gate and audit are the same as for real data.
+        fetch = offline_fetch if settings.mock_mode else default_fetch
+        arxiv_client = ArxivClient(gate, fetch=fetch)
     downloader = PdfDownloader(gate, cache_dir=settings.pdf_cache_dir)
     extractor = PdfExtractor(
         gate, max_pages=settings.max_pdf_pages, max_chars=settings.max_extracted_chars

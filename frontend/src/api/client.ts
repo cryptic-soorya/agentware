@@ -1,4 +1,4 @@
-import type { Mission, MissionIn, Paper, PaperDetail, Run, RunEvent, StopResult } from './types'
+import type { Brief, Claim, Mission, MissionIn, Paper, PaperDetail, Run, RunEvent, StopResult } from './types'
 
 // Every failure is surfaced to the caller (CLAUDE.md rule 11: nothing fails
 // silently). The backend sends {"detail": "..."} for HTTP errors.
@@ -37,6 +37,8 @@ export const api = {
     request<Mission>('/missions', { method: 'POST', body: JSON.stringify(body) }),
   listPapers: (limit = 100) => request<Paper[]>(`/papers?limit=${limit}`),
   getPaper: (id: number) => request<PaperDetail>(`/papers/${id}`),
+  paperClaims: (id: number) => request<Claim[]>(`/papers/${id}/claims`),
+  runBrief: (id: number) => request<Brief>(`/runs/${id}/brief`),
   listRuns: (limit = 50) => request<Run[]>(`/runs?limit=${limit}`),
   getRun: (id: number) => request<Run>(`/runs/${id}`),
   startRun: (missionId: number) =>

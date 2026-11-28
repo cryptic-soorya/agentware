@@ -22,6 +22,7 @@ from enum import Enum
 from app.agent.audit import AuditService
 from app.agent.safety_gate import SafetyGate
 from app.config import Settings
+from app.llm.demo import DemoProvider
 from app.llm.ollama import OllamaProvider
 from app.llm.provider import (
     LLMProvider,
@@ -92,5 +93,7 @@ def build_router(gate: SafetyGate, audit: AuditService, settings: Settings) -> L
     The remote (Gemini) slot is deliberately empty until generation is verified
     on a working project; see progress.md."""
     if settings.mock_mode:
-        return LLMRouter(gate, audit, local=MockProvider())
+        # DemoProvider, not MockProvider: valid replies for every task, so an
+        # offline run completes instead of failing validation everywhere.
+        return LLMRouter(gate, audit, local=DemoProvider())
     return LLMRouter(gate, audit, local=OllamaProvider.from_settings(settings))
