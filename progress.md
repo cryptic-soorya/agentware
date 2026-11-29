@@ -68,6 +68,28 @@ Status values: Not started · In progress · Done · Blocked · Cut
 - **API has no authentication.** Anyone who can reach the port can start or stop runs. Fine for local use (Docker Compose on one machine). If this is ever deployed, decide on auth first. Not built: it is outside the hackathon scope, and CLAUDE.md rule 10 only forbids human approval steps in the *run path*, not auth on the API.
 - **Extracted text lives in a `.txt` file beside the PDF** (decided 2026-11-22; `stages/fulltext.py:text_path_for`). ~~Canonical text form for the evidence verifier~~ — DECIDED 2026-11-24, see below.
 
+### 2026-11-29 — Library by mission, token tile fix, startup sweep
+- Done: `papers.mission_id` (nullable; the mission that first found the paper), stamped in dedup, exposed in `PaperOut`; `init_db` now runs a small additive `ALTER TABLE` for old databases. Library groups papers by mission (`Library.tsx`). Existing 10 papers backfilled to Mission 1 by hand. Token stat tile shortened (`25.7k`, exact on hover) and made to fit. New `agent/recovery.py`: on backend startup every unfinished run is marked `FAILED` ("interrupted by backend restart") through `transition()`, audited; called from the lifespan hook in `main.py`. `tests/test_recovery.py` (2 tests). 474 pass.
+- Decisions: stop logic checked and left alone. The audit trail showed Run 1 and Run 2 were stopped by separate API calls on different days; `KillSwitch.stop()` only touches the run id it is given and skips finished runs. The real fault was orphaned runs (backend restarted mid-run, row stayed "running" for hours, Stop aimed at it). FAILED rather than STOPPED so interrupted runs are not confused with kill-switch stops.
+- Known limits: a paper found by two missions is listed only under the first (one row per paper; a many-to-many link would fix it). A run that hangs without a restart is not detected (hang timeout not built).
+- Verified: `tsc` and pytest pass. Not eyeballed in a browser; sweep not yet seen on the real DB after a restart.
+
+### 2026-11-29 — UI re-theme: instrument panel (replaces the navy pass below)
+- Done: Soorya found the navy/indigo look generic. New palette: warm ink black, bone text, electric cyan accent (`#00e5ff`); green/amber/pink keep their meanings, red still kill-switch only. Square corners, hard 1px borders, faint grid background, corner brackets (`.bracket`), hard offset shadows on buttons, mono uppercase labels, sweeping active stepper (`.scan`), live strip under the top bar while a run is active. Serif kept for reading surfaces only.
+- Verified: `tsc -b`, `oxlint` pass. Soorya to review visually. Deviates from idea.md s6 colours (navy/blue) by Soorya's request.
+
+### 2026-11-29 — UI visual pass (match idea.md s6)
+- Done: re-themed `index.css` tokens to dark navy + electric blue (`#3d7bff`), added `--font-serif` (system serif, no web fonts), `.eyebrow` and `.glow-accent` helpers. Restyled TopBar (logo mark, segmented nav, blurred sticky bar), RunHeader (mono stat tiles, glowing stepper), RunList, Trace, Brief/PaperDetail/Library (serif reading surfaces, evidence quotes as citations), MissionPanel.
+- Decisions: serif only where people read (brief, paper, library titles); mono only for live numbers. Red still only on the kill switch. No new pages or features.
+- Verified: `tsc -b`, `oxlint`, `vite build` pass. NOT yet eyeballed in a browser.
+- Next: run the demo source and look at it; Safety Center screen still missing.
+
+### 2026-11-28 — UI readability pass
+- Done: new `frontend/src/labels.ts` (plain-English names for stages, run/paper status, event types), `Chip.tsx`, `RunHeader.tsx` (pipeline stepper + stat cards). Reworked TopBar, RunList, Trace (activity log, "hide routine steps"), MissionPanel, Library, PaperDetail, Brief copy. Added a non-red `bad` colour (red stays kill-switch only).
+- Decisions: labels are display-only renames; unknown backend codes show unchanged. Stepper reads the run's status code, no frontend logic. Kill switch still instant, no confirm.
+- Verified: `tsc -b`, `oxlint`, `vite build` pass. NOT yet checked visually in a browser.
+- Next: eyeball it against the demo source; Safety Center screen still missing.
+
 ### 2026-11-28 — COMPARE stage
 - Done: `backend/app/claims/comparison.py` (word-overlap shortlist + one validated model call per pair), `backend/app/agent/stages/compare.py` (papers `CLAIMS_DONE` -> `COMPARE_DONE`), wired in `compose.py`, `tests/test_compare.py` (19 tests). 458 pass.
 - Behaviour: library = claims of other papers in the same mission. Relations stored as (a = library claim, b = new claim), always `POTENTIAL` with confidence. Max 10 model calls per paper; the run LLM budget still applies.

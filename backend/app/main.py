@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.agent.compose import build_orchestrator
+from app.agent.recovery import sweep_orphaned_runs
 from app.api.routes import Services, router
 from app.config import get_settings
 
@@ -36,7 +37,10 @@ def build_services() -> Services:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    app.state.services = build_services()
+    services = build_services()
+    # Before serving any request: nothing is running in a fresh process.
+    sweep_orphaned_runs(services.session_factory, services.audit)
+    app.state.services = services
     yield
 
 
