@@ -56,6 +56,7 @@ export interface StopResult {
 
 export interface Paper {
   id: number
+  mission_id: number | null
   external_id: string
   source: string
   title: string

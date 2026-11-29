@@ -1,19 +1,25 @@
 @import 'tailwindcss';
 
-/* Design tokens from docs/UI.md: dark, Linear-style, one accent colour.
+/* Design tokens from docs/UI.md + idea.md s6: dark navy, off-white text,
+   electric blue accent, thin borders.
    Red is reserved for the kill switch: it must be the only red on screen. */
 @theme {
-  --color-bg: #0b0c0e;
-  --color-surface: #131518;
-  --color-border: #23262b;
-  --color-text: #e6e8eb;
-  --color-muted: #8b919a;
-  --color-accent: #7c8cff;
-  --color-kill: #e5484d;
-  --color-verified: #3fb37f;
-  --color-unverified: #e0a43a;
-  --color-potential: #8b919a;
+  --color-bg: #08090b;
+  --color-surface: #0f1114;
+  --color-border: #262b31;
+  --color-text: #f2f1ec;
+  --color-muted: #8a8f98;
+  --color-accent: #00e5ff;
+  --color-kill: #ff3b30;
+  --color-verified: #7bf08a;
+  --color-unverified: #ffb020;
+  --color-potential: #8a8f98;
+  /* Failures are not the kill switch, so they get their own non-red colour. */
+  --color-bad: #ff5fa2;
+  --color-hover: #161a1f;
+  --color-raised: #14171b;
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Iowan Old Style', Charter, 'Source Serif 4', Georgia, serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
@@ -25,9 +31,107 @@ body,
 
 body {
   margin: 0;
-  background: var(--color-bg);
+  /* Engineering graph paper: faint 32px grid, no gradients or glows. */
+  background:
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 32px 32px,
+    var(--color-bg);
+  background-attachment: fixed;
   color: var(--color-text);
   font-family: var(--font-sans);
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulse {
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+/* Small recurring pieces, kept here so components stay readable. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+/* Hard-edged "lit" mark: a solid offset block instead of a soft glow. */
+.glow-accent {
+  box-shadow: 2px 2px 0 var(--color-accent);
+}
+/* Viewfinder corners on key panels. */
+.bracket {
+  position: relative;
+}
+.bracket::before,
+.bracket::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border: 0 solid var(--color-accent);
+}
+.bracket::before {
+  top: -1px;
+  left: -1px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.bracket::after {
+  right: -1px;
+  bottom: -1px;
+  border-right-width: 2px;
+  border-bottom-width: 2px;
+}
+/* A bright block sweeping across the active pipeline step. */
+@keyframes sweep {
+  from {
+    background-position: -120% 0;
+  }
+  to {
+    background-position: 220% 0;
+  }
+}
+.scan {
+  background: linear-gradient(90deg, var(--color-accent) 0 30%, #fff 50%, var(--color-accent) 70% 100%) 0 0 / 60% 100% no-repeat,
+    var(--color-accent);
+  animation: sweep 1.4s linear infinite;
+}
+/* Live strip under the top bar while a run is active. */
+.live-strip {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--color-accent) 0 14px, transparent 14px 22px) 0 0 / 22px 2px;
+  animation: crawl 0.8s linear infinite;
+}
+@keyframes crawl {
+  to {
+    background-position: 22px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan,
+  .live-strip {
+    animation: none;
+  }
+}
+::selection {
+  background: var(--color-accent);
+  color: var(--color-bg);
 }
