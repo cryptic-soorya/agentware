@@ -102,7 +102,8 @@ def make_discovery_stages(client: ArxivClient, settings: Settings) -> dict[RunSt
     async def deduplicate(ctx: StageContext) -> None:
         papers = found.pop(ctx.run_id, [])
         with ctx.session_factory() as session:
-            result = store_new_papers(session, papers)
+            mission_id = session.get(ResearchRun, ctx.run_id).mission_id
+            result = store_new_papers(session, papers, mission_id)
         ctx.audit.record(
             ctx.run_id, EventType.DECISION, step="DEDUPLICATE", status="ok",
             message=f"{result.new} new, {result.duplicates} already stored",

@@ -38,6 +38,16 @@ def init_db(engine: Engine) -> None:
     created fresh. Revisit only if a schema change must preserve old data.
     """
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    """create_all never alters existing tables, so add papers.mission_id to
+    databases created before it existed. Additive and idempotent only."""
+    with engine.begin() as conn:
+        cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(papers)")}
+        if "mission_id" not in cols:
+            conn.exec_driver_sql("ALTER TABLE papers ADD COLUMN mission_id INTEGER REFERENCES missions(id)")
 
 
 def get_session_factory(engine: Engine | None = None) -> sessionmaker[Session]:

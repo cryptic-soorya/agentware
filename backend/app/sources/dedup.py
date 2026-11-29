@@ -32,15 +32,18 @@ def _existing_ids(session: Session, papers: list[NormalizedPaper]) -> set[tuple[
     return {(s, e) for s, e in rows}
 
 
-def _to_row(p: NormalizedPaper) -> Paper:
+def _to_row(p: NormalizedPaper, mission_id: int | None) -> Paper:
     return Paper(
+        mission_id=mission_id,
         external_id=p.external_id, source=p.source, doi=p.doi, title=p.title,
         abstract=p.abstract, authors=p.authors, publication_date=p.publication_date,
         pdf_url=p.pdf_url,
     )
 
 
-def store_new_papers(session: Session, papers: list[NormalizedPaper]) -> DedupResult:
+def store_new_papers(
+    session: Session, papers: list[NormalizedPaper], mission_id: int | None = None
+) -> DedupResult:
     result = DedupResult()
     seen = _existing_ids(session, papers)
     for p in papers:
@@ -49,7 +52,7 @@ def store_new_papers(session: Session, papers: list[NormalizedPaper]) -> DedupRe
             result.duplicates += 1
             continue
         seen.add(key)
-        row = _to_row(p)
+        row = _to_row(p, mission_id)
         try:
             with session.begin_nested():  # a race loses only this row
                 session.add(row)

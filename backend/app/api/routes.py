@@ -111,6 +111,7 @@ class EventOut(BaseModel):
 class PaperOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    mission_id: int | None
     external_id: str
     source: str
     title: str

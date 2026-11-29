@@ -47,6 +47,9 @@ class Paper(Base):
     __table_args__ = (UniqueConstraint("source", "external_id", name="uq_paper_source_external"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    # The mission that first discovered this paper. Papers are stored once
+    # (dedup), so this is "first found under", not "relevant only to".
+    mission_id: Mapped[int | None] = mapped_column(ForeignKey("missions.id"))
     external_id: Mapped[str] = mapped_column(String(100))
     source: Mapped[str] = mapped_column(String(50))
     doi: Mapped[str | None] = mapped_column(String(200))
